@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import { Streamdown } from "streamdown";
 import {
   BarChart3, Plus, Loader2, FileText, Zap, Calendar,
-  Facebook, Search, TrendingUp, X, Printer, Trash2, Download,
+  Facebook, Search, TrendingUp, X, Printer, Trash2, Download, Mail, Copy,
 } from "lucide-react";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -456,6 +456,35 @@ export default function Reports() {
                     <div className="text-sm leading-relaxed" style={{ color: "var(--qa-fg2)" }}>
                       <Streamdown>{activeReport.aiSummary}</Streamdown>
                     </div>
+                  </div>
+                )}
+
+                {/* Kísérőlevél-piszkozat — a havi ütemezett vázlatoknál (summaryData.coverLetterDraft) */}
+                {typeof summary?.coverLetterDraft === "string" && summary.coverLetterDraft && (
+                  <div className="rounded-xl border p-5" style={{ background: cardBg, borderColor: border }}>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2">
+                        <Mail size={14} style={{ color: accent }} />
+                        <h3 className="text-sm font-bold" style={{ color: textPrimary }}>Kísérőlevél-piszkozat</h3>
+                      </div>
+                      <button
+                        type="button"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border"
+                        style={{ borderColor: border, color: textPrimary }}
+                        onClick={() => {
+                          const copy = navigator.clipboard?.writeText(summary.coverLetterDraft)
+                            ?? Promise.reject(new Error("no clipboard"));
+                          copy.then(() => toast.success("Kísérőlevél a vágólapon"))
+                            .catch(() => toast.error("Nem sikerült másolni. Jelöld ki és másold kézzel."));
+                        }}
+                      >
+                        <Copy size={12} /> Másolás
+                      </button>
+                    </div>
+                    <p className="text-xs mb-2" style={{ color: textMuted }}>Nézd át és írd át, mielőtt elküldöd.</p>
+                    <pre className="text-sm leading-relaxed whitespace-pre-wrap font-sans" style={{ color: "var(--qa-fg2)" }}>
+                      {summary.coverLetterDraft}
+                    </pre>
                   </div>
                 )}
               </div>

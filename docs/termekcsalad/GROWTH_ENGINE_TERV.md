@@ -97,7 +97,7 @@ Függés: a Social Hub F1 (LinkedIn és `/api/v1`) kész és legalább egy hóna
 
 - [ ] Teljesítmény-visszacsatolás: a publikált posztok metrikái alapján pillérenkénti értékelés és javaslat a következő havi naptárhoz
 - [ ] Stratégiai feladatok státusza a tényleges publikálásból (pl. „heti 3 LinkedIn-poszt” teljesül-e)
-- [ ] Riport-ütemezés: a havi riport a hónap első munkanapján vázlatként kész, kísérőlevél-piszkozattal
+- [x] Riport-ütemezés: a havi riport a hónap első munkanapján vázlatként kész, kísérőlevél-piszkozattal (2026-12-18: `server/monthlyReportScheduler.ts`; a hónap első munkanapján – hétfő–péntek, magyar ünnepnapok nélkül – 06:00-tól, Europe/Budapest szerint, minden aktív profilra az előző naptári hónap összesített riportja `rendered` vázlatként, a kézi generálással közös maggal (`buildReportSnapshot`). Kísérőlevél-piszkozat a `summaryData.coverLetterDraft` mezőben, AI-hívás nélkül, a Riportok oldalon másolható. Értesítés a profil tulajdonosának és felhasználóinak. Duplikáció ellen `GET_LOCK('report_monthly_drafts', 0)` és DB-ellenőrzés; ha az első munkanap kimarad, a hónapban pótol. `report_schedules.active = false` kihagyja a profilt. Kiküldés nincs. Env: `MONTHLY_REPORT_SCHEDULER_ENABLED`, productionben alapból be, `false` kikapcsolja)
 - [ ] Közös bejelentkezés előkészítése a Social Hub tervében rögzített döntés szerint
 
 **Kapu:** a havi ciklus (terv → jóváhagyás → publikálás → riport → következő terv) legalább 3 partnernél két hónapig emberi másolgatás nélkül fut.

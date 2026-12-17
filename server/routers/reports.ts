@@ -204,42 +204,14 @@ export const reportsRouter = router({
       });
 
       try {
-        // 1) Aktuális és (compareToPrevious esetén) az előző, azonos napszámú
-        //    időszak metrikái + a kontextus-jelek forrásai (posztszám, szinkronhiba).
-        const prev = input.compareToPrevious ? previousPeriod(input.from, input.to) : null;
-        // Márkánál csak a márka sorai és kapcsolatai; összesítettnél minden (változatlan hívás).
-        const metrics = (from: string, to: string) =>
-          brand ? getMetricsByProfile(input.profileId, from, to, brand.id) : getMetricsByProfile(input.profileId, from, to);
-        const [current, previous, postsCurrent, postsPrevious, allConnections] = await Promise.all([
-          metrics(input.from, input.to),
-          prev ? metrics(prev.from, prev.to) : Promise.resolve(null),
-          countProfilePostsInPeriod(input.profileId, input.from, input.to),
-          prev ? countProfilePostsInPeriod(input.profileId, prev.from, prev.to) : Promise.resolve(null),
-          listDataConnections(input.profileId),
-        ]);
-        const connections = brand ? allConnections.filter((c) => c.brandId === brand.id) : allConnections;
-        const signals = analyzeReportPeriod({
+        const { summaryData, aiSummary } = await buildReportSnapshot({
+          profile,
+          brand,
           from: input.from,
           to: input.to,
-          currentRows: current,
-          previousRows: previous,
-          posts: { current: postsCurrent, previous: postsPrevious },
-          syncErrorPlatforms: connections.filter((c) => c.connected && c.lastSyncError).map((c) => c.platform),
-        });
-        const summaryData = {
-          ...buildSummary(current, previous),
-          signals,
-          // A márka neve a pillanatképben is megmarad (export, narratíva), akkor is, ha a márkát később törlik.
-          ...(brand ? { brand: { id: brand.id, name: brand.name } } : {}),
-        };
-
-        // 2) AI vezetői összefoglaló magyar G2A brand-voice-ban (előfeldolgozott jelekkel, számellenőrzéssel)
-        const aiSummary = await generateReportSummary({
-          profile,
-          summaryData,
+          compareToPrevious: input.compareToPrevious,
           appUserId: ctx.appUser.id,
         });
-
         return updateReport(report.id, {
           status: "rendered",
           summaryData,
@@ -359,6 +331,59 @@ export const reportsRouter = router({
       return upsertReportSchedule(input);
     }),
 });
+
+// ─── Riport-pillanatkép (közös mag: kézi generálás és havi ütemezés) ─────────
+
+/**
+ * A riport tartalma: az időszak (és opcionálisan az előző, azonos hosszú időszak)
+ * metrikái, a kontextus-jelek és az AI vezetői összefoglaló. A `reports.generate`
+ * és a havi ütemező (server/monthlyReportScheduler.ts) ugyanezt hívja, így a két
+ * út nem térhet el. Jogosultságot nem ellenőriz: a hívó dolga.
+ */
+export async function buildReportSnapshot(params: {
+  profile: NonNullable<Awaited<ReturnType<typeof getProfileById>>>;
+  brand: { id: string; name: string } | null;
+  from: string;
+  to: string;
+  compareToPrevious: boolean;
+  /** Kézi generálásnál a hívó felhasználó; az ütemezőnél a profil tulajdonosa. */
+  appUserId: string;
+}) {
+  const { profile, brand, from, to, compareToPrevious, appUserId } = params;
+  const profileId = profile.id;
+  // 1) Aktuális és (compareToPrevious esetén) az előző, azonos napszámú
+  //    időszak metrikái + a kontextus-jelek forrásai (posztszám, szinkronhiba).
+  const prev = compareToPrevious ? previousPeriod(from, to) : null;
+  // Márkánál csak a márka sorai és kapcsolatai; összesítettnél minden (változatlan hívás).
+  const metrics = (f: string, t: string) =>
+    brand ? getMetricsByProfile(profileId, f, t, brand.id) : getMetricsByProfile(profileId, f, t);
+  const [current, previous, postsCurrent, postsPrevious, allConnections] = await Promise.all([
+    metrics(from, to),
+    prev ? metrics(prev.from, prev.to) : Promise.resolve(null),
+    countProfilePostsInPeriod(profileId, from, to),
+    prev ? countProfilePostsInPeriod(profileId, prev.from, prev.to) : Promise.resolve(null),
+    listDataConnections(profileId),
+  ]);
+  const connections = brand ? allConnections.filter((c) => c.brandId === brand.id) : allConnections;
+  const signals = analyzeReportPeriod({
+    from,
+    to,
+    currentRows: current,
+    previousRows: previous,
+    posts: { current: postsCurrent, previous: postsPrevious },
+    syncErrorPlatforms: connections.filter((c) => c.connected && c.lastSyncError).map((c) => c.platform),
+  });
+  const summaryData = {
+    ...buildSummary(current, previous),
+    signals,
+    // A márka neve a pillanatképben is megmarad (export, narratíva), akkor is, ha a márkát később törlik.
+    ...(brand ? { brand: { id: brand.id, name: brand.name } } : {}),
+  };
+
+  // 2) AI vezetői összefoglaló magyar G2A brand-voice-ban (előfeldolgozott jelekkel, számellenőrzéssel)
+  const aiSummary = await generateReportSummary({ profile, summaryData, appUserId });
+  return { summaryData, aiSummary };
+}
 
 // ─── Tiszta összesítő függvény (unit-tesztelhető, nincs I/O) ─────────────────
 type Metric = {

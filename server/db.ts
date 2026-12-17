@@ -1415,6 +1415,23 @@ export async function getReportById(profileId: string, reportId: string) {
   return rows[0] ?? null;
 }
 
+/**
+ * Van-e már riport a profilnak az adott időszakra a megadott készítőtől
+ * (összesített, márka nélküli). A havi ütemező ezzel kerüli el a duplikálást.
+ */
+export async function hasReportForPeriod(profileId: string, from: string, to: string, createdBy: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Adatbázis nem elérhető");
+  const rows = await db.select({ id: reportsTable.id }).from(reportsTable).where(and(
+    eq(reportsTable.profileId, profileId),
+    eq(reportsTable.periodFrom, new Date(from)),
+    eq(reportsTable.periodTo, new Date(to)),
+    eq(reportsTable.createdBy, createdBy),
+    isNull(reportsTable.brandId),
+  )).limit(1);
+  return rows.length > 0;
+}
+
 // ─── Report Schedules ───────────────────────────────────────────────────
 
 export async function upsertReportSchedule(input: Omit<InsertReportSchedule, "id">) {
@@ -1432,6 +1449,15 @@ export async function upsertReportSchedule(input: Omit<InsertReportSchedule, "id
   }
   const rows = await db.select().from(reportSchedules).where(eq(reportSchedules.id, id)).limit(1);
   return rows[0] ?? null;
+}
+
+/** A profil havi ütemezését kikapcsolták-e (van `report_schedules` sora `active = false`-szal). */
+export async function isReportScheduleDisabled(profileId: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Adatbázis nem elérhető");
+  const rows = await db.select({ active: reportSchedules.active }).from(reportSchedules)
+    .where(eq(reportSchedules.profileId, profileId)).limit(1);
+  return rows[0] ? !rows[0].active : false;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
