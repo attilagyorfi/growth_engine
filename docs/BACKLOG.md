@@ -1,0 +1,20 @@
+# Backlog – éjszakai fejlesztés
+
+Ezt a listát az éjszakai felhős fejlesztő agent olvassa. Mindig a legfelső nyitott (`- [ ]`) tételt veszi elő, amely nincs `[BLOKKOLT]` jelöléssel. A sorrendet és a tételeket Attila bármikor átírhatja.
+
+Jelölések:
+- `[JÓVÁHAGYÁS]` – a PR nem mergelődik automatikusan, Attila hagyja jóvá (migráció, fizetés, jogosultság, törlés, éles környezeti változó).
+- `[BLOKKOLT: ok]` – külső feltételre vár, az agent kihagyja.
+- Kész tételnél az agent `- [x]`-re állítja, és mögé írja a PR számát és a dátumot.
+
+## Nyitott
+
+- [ ] Havi riport-ütemezés: a hónap első munkanapján minden aktív profil havi riportja vázlatként elkészül, kísérőlevél-piszkozattal, és értesítés megy róla (GROWTH_ENGINE_TERV G3). Ez a „márciusi riport élőben” kapu feltétele.
+- [ ] A README régi, Manus-korszakos fejezeteinek frissítése a valós állapotra; a `todo.md` áthelyezése `docs/archive/` alá, rövid utalással a GROWTH_ENGINE_TERV-re.
+- [ ] Ellenőrző lista a kapuhoz: szkript vagy admin nézet, amely profilonként megmutatja, mely riportforrás él (GA4, Search Console, Social Hub, Google Ads) és melyik mintaadat. Csak olvas.
+- [ ] Teljesítmény-visszacsatolás: a publikált posztok metrikái alapján pillérenkénti értékelés és javaslat a következő havi naptárhoz (G3).
+- [ ] Stratégiai feladatok státusza a tényleges publikálásból, például „heti 3 LinkedIn-poszt” teljesül-e (G3).
+- [ ] [JÓVÁHAGYÁS] Leads- és outbound-táblák és halott útvonalak törlése migrációval (G0 utolsó tétele).
+- [ ] Jelentés a 162 távoli ágról: melyik mergelt és törölhető. Csak lista a PR-leírásban, ágat nem töröl.
+- [ ] [JÓVÁHAGYÁS] [BLOKKOLT: minden ügyfél a Social Hubon publikál] Régi publikáló kód és táblák törlése: `scheduler.ts`, `socialPublisher.ts`, `publishing.ts`, közösségi OAuth-fájlok, `social_connections`, `scheduled_posts`, `social_tokens` (G2).
+- [ ] [BLOKKOLT: Social Hub `ads_read` Meta App Review] Meta Ads-metrikák a riportba a Social Hub `metrics` végpontján keresztül.
