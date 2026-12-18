@@ -1,4 +1,4 @@
-import { eq, ne, asc, desc, and, or, gte, lte, inArray, isNull } from "drizzle-orm";
+import { eq, ne, asc, desc, and, or, gte, lte, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 import { nanoid } from "nanoid";
 import mysql from "mysql2/promise";
@@ -1415,6 +1415,25 @@ export async function getReportById(profileId: string, reportId: string) {
   return rows[0] ?? null;
 }
 
+/**
+ * A profil adott időszakra a megadott készítőtől származó (összesített, márka
+ * nélküli) riportjainak státusza és létrehozási ideje. A havi ütemező ebből dönti
+ * el, hogy van-e már kész vázlat, fut-e éppen egy, vagy újra kell próbálni.
+ * A dátumot szövegként hasonlítjuk a DATE oszlophoz, így a szerver időzónája
+ * nem számít.
+ */
+export async function listReportsForPeriod(profileId: string, from: string, to: string, createdBy: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Adatbázis nem elérhető");
+  return db.select({ status: reportsTable.status, createdAt: reportsTable.createdAt }).from(reportsTable).where(and(
+    eq(reportsTable.profileId, profileId),
+    sql`${reportsTable.periodFrom} = ${from}`,
+    sql`${reportsTable.periodTo} = ${to}`,
+    eq(reportsTable.createdBy, createdBy),
+    isNull(reportsTable.brandId),
+  ));
+}
+
 // ─── Report Schedules ───────────────────────────────────────────────────
 
 export async function upsertReportSchedule(input: Omit<InsertReportSchedule, "id">) {
@@ -1432,6 +1451,15 @@ export async function upsertReportSchedule(input: Omit<InsertReportSchedule, "id
   }
   const rows = await db.select().from(reportSchedules).where(eq(reportSchedules.id, id)).limit(1);
   return rows[0] ?? null;
+}
+
+/** A profil havi ütemezését kikapcsolták-e (van `report_schedules` sora `active = false`-szal). */
+export async function isReportScheduleDisabled(profileId: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Adatbázis nem elérhető");
+  const rows = await db.select({ active: reportSchedules.active }).from(reportSchedules)
+    .where(eq(reportSchedules.profileId, profileId)).limit(1);
+  return rows[0] ? !rows[0].active : false;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

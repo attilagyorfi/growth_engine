@@ -19,6 +19,7 @@ import { ENV } from "./env";
 import { seedDemoAccount } from "./demoAccount";
 import { startScheduler } from "../scheduler";
 import { isReportSyncEnabled, startReportSyncScheduler } from "../reportSyncScheduler";
+import { isMonthlyReportSchedulerEnabled, startMonthlyReportScheduler } from "../monthlyReportScheduler";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -144,6 +145,9 @@ async function startServer() {
     // Napi riport-adatszinkron (hajnalban, Europe/Budapest) — production-ben alapból be,
     // REPORT_SYNC_SCHEDULER_ENABLED=false kikapcsolja.
     startReportSyncScheduler({ enabled: isReportSyncEnabled(process.env.REPORT_SYNC_SCHEDULER_ENABLED, ENV.isProduction) });
+    // Havi riport-vázlatok a hónap első munkanapján — alapból ki,
+    // MONTHLY_REPORT_SCHEDULER_ENABLED=true kapcsolja be.
+    startMonthlyReportScheduler({ enabled: isMonthlyReportSchedulerEnabled(process.env.MONTHLY_REPORT_SCHEDULER_ENABLED) });
   });
 }
 
