@@ -425,6 +425,10 @@ Működés: a callback a code→token csere után „kiválasztásra vár” sor
 
 ---
 
+#### Melyik forrás él? (ellenőrző lista a G3-kapuhoz)
+
+`pnpm report:sources` profilonként kiírja, hogy a GA4, a Search Console, a Google Ads és a Social Hub élő adatot ad-e, vagy mintaadatot, és mi hiányzik (pl. „nincs a LIVE_METRIC_PLATFORMS-ban”, „fiókválasztásra vár”, „a profil nincs párosítva”), az utolsó adatnappal. Csak olvas: nem szinkronizál, nem ír, nem hív külső API-t, és titkot vagy fiókazonosítót nem ír ki. Az éles env kell hozzá (pl. `railway run pnpm report:sources`). Kapcsolók: `--json` gépi kimenethez, `--all` az inaktív profilokkal együtt. A döntés logikája: `server/reports/sourceStatus.ts`.
+
 ## 11/b. Social Hub-kapcsolat és vázlatküldés (G2)
 
 **Állapot:** kész (2026-11-24). A Content Studióból egy poszt vagy egy naptári hónap vázlatként átküldhető a Social Hubba. A „Közzétesz most”, az ütemezés és a közösségi OAuth változatlanul megmarad. A gomb akkor látszik, ha van tároló (`DATABASE_URL`), és a kapcsolat nem hiányzik teljesen (`socialHub.available`). A Beállítások → Integrációk → Social Hub részt csak rendszergazda látja. A tároló a tesztekben hamis adatbázis-kapcsolaton fut, valódi adatbázis ellen még nem futott.
