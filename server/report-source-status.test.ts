@@ -47,7 +47,7 @@ describe("evaluateProfileSources", () => {
   it("nincs kapcsolat, fiókválasztásra vár, bontott kapcsolat", () => {
     const r = evaluateProfileSources({
       id: "p1", name: "X",
-      connections: [conn("ga4", { externalAccountId: "pending:abc" }), conn("search_console", { connected: false })],
+      connections: [conn("ga4", { externalAccountId: "pending:abc", connected: false }), conn("search_console", { connected: false })],
     }, env());
     expect(stateOf(r, "ga4").state).toBe("pending");
     expect(stateOf(r, "search_console").state).toBe("not_connected");

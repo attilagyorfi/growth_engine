@@ -94,8 +94,11 @@ function latest(days: Array<string | null | undefined>): string | null {
 }
 
 function googleStatus(platform: Exclude<SourceKey, "social">, input: ProfileSourceInput, env: SourceEnv): Omit<SourceStatus, "lastDataDay"> {
-  const conns = input.connections.filter((c) => c.platform === platform && c.connected);
-  const syncable = conns.filter((c) => !isPendingAccountId(c.externalAccountId));
+  const ofPlatform = input.connections.filter((c) => c.platform === platform);
+  // Ugyanaz, mint a szinkron isSyncableConnection-je: csatlakoztatott és kiválasztott fiókú.
+  const syncable = ofPlatform.filter((c) => c.connected && !isPendingAccountId(c.externalAccountId));
+  // A kiválasztásra váró sort az OAuth-callback connected = false-szal írja, ezért a connected mezőtől függetlenül keressük.
+  const pending = ofPlatform.filter((c) => isPendingAccountId(c.externalAccountId));
   if (!env.live.has(platform)) {
     return {
       source: platform,
@@ -114,9 +117,9 @@ function googleStatus(platform: Exclude<SourceKey, "social">, input: ProfileSour
     };
   }
   if (!syncable.length) {
-    if (conns.length) return { source: platform, state: "pending", detail: "A Google-csatlakozás megvan, de nincs kiválasztva fiók." };
+    if (pending.length) return { source: platform, state: "pending", detail: "A Google-csatlakozás megvan, de nincs kiválasztva fiók." };
     // Visszavont hozzáférésnél a szinkron connected=false-ra állítja, és a hibát eltárolja.
-    const revoked = input.connections.find((c) => c.platform === platform && !c.connected && c.lastSyncError);
+    const revoked = ofPlatform.find((c) => !c.connected && c.lastSyncError);
     return { source: platform, state: "not_connected", detail: revoked ? `Bontott kapcsolat: ${revoked.lastSyncError}` : "A profilnak nincs ilyen kapcsolata." };
   }
   const failing = syncable.filter((c) => c.lastSyncError);
