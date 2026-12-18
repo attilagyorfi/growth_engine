@@ -1,4 +1,4 @@
-import { eq, ne, asc, desc, and, or, gte, lte, inArray, isNull } from "drizzle-orm";
+import { eq, ne, asc, desc, and, or, gte, lte, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 import { nanoid } from "nanoid";
 import mysql from "mysql2/promise";
@@ -1416,20 +1416,22 @@ export async function getReportById(profileId: string, reportId: string) {
 }
 
 /**
- * Van-e már riport a profilnak az adott időszakra a megadott készítőtől
- * (összesített, márka nélküli). A havi ütemező ezzel kerüli el a duplikálást.
+ * A profil adott időszakra a megadott készítőtől származó (összesített, márka
+ * nélküli) riportjainak státusza és létrehozási ideje. A havi ütemező ebből dönti
+ * el, hogy van-e már kész vázlat, fut-e éppen egy, vagy újra kell próbálni.
+ * A dátumot szövegként hasonlítjuk a DATE oszlophoz, így a szerver időzónája
+ * nem számít.
  */
-export async function hasReportForPeriod(profileId: string, from: string, to: string, createdBy: string): Promise<boolean> {
+export async function listReportsForPeriod(profileId: string, from: string, to: string, createdBy: string) {
   const db = await getDb();
   if (!db) throw new Error("Adatbázis nem elérhető");
-  const rows = await db.select({ id: reportsTable.id }).from(reportsTable).where(and(
+  return db.select({ status: reportsTable.status, createdAt: reportsTable.createdAt }).from(reportsTable).where(and(
     eq(reportsTable.profileId, profileId),
-    eq(reportsTable.periodFrom, new Date(from)),
-    eq(reportsTable.periodTo, new Date(to)),
+    sql`${reportsTable.periodFrom} = ${from}`,
+    sql`${reportsTable.periodTo} = ${to}`,
     eq(reportsTable.createdBy, createdBy),
     isNull(reportsTable.brandId),
-  )).limit(1);
-  return rows.length > 0;
+  ));
 }
 
 // ─── Report Schedules ───────────────────────────────────────────────────

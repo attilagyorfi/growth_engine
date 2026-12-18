@@ -6,7 +6,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   buildCoverLetterDraft,
+  buildNotificationBody,
+  classifyScheduledReports,
   createMonthlyTicker,
+  isMonthlyReportSchedulerEnabled,
+  isMonthSettled,
   easterSunday,
   firstWorkingDayOfMonth,
   hungarianHolidays,
@@ -15,7 +19,9 @@ import {
   previousMonthPeriod,
   runMonthlyReports,
   shouldRunMonthlyReports,
+  MONTHLY_REPORT_FAILURE_TITLE,
   MONTHLY_REPORT_NOTIFICATION_TITLE,
+  STALE_RENDERING_MS,
   type MonthlyReportDeps,
 } from "./monthlyReportScheduler";
 
@@ -103,6 +109,7 @@ describe("buildCoverLetterDraft", () => {
     expect(text).not.toContain("Megjelenés");
     expect(text).not.toContain("Munkamenet");
     expect(text).not.toContain("Mintaadat");
+    expect(text.trimEnd().endsWith("[Név]")).toBe(true);
   });
 
   it("adat nélkül is értelmes, mintaadatnál figyelmeztet", () => {
@@ -119,14 +126,53 @@ describe("mergeRecipients", () => {
   });
 });
 
-function deps(overrides: Partial<MonthlyReportDeps> = {}): MonthlyReportDeps {
+describe("classifyScheduledReports", () => {
+  const now = new Date("2027-01-04T08:00:00Z");
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+
+  it("kész vázlat mellé nem kell új", () => {
+    expect(classifyScheduledReports([{ status: "failed", createdAt: ago(1000) }, { status: "rendered", createdAt: ago(10) }], now)).toEqual({ kind: "done" });
+    expect(classifyScheduledReports([{ status: "delivered", createdAt: ago(10) }], now)).toEqual({ kind: "done" });
+  });
+
+  it("friss rendering = éppen fut; régi rendering sikertelen próbálkozás", () => {
+    expect(classifyScheduledReports([{ status: "rendering", createdAt: ago(60_000) }], now)).toEqual({ kind: "in_progress" });
+    expect(classifyScheduledReports([{ status: "rendering", createdAt: ago(STALE_RENDERING_MS + 1) }], now)).toEqual({ kind: "todo", failedAttempts: 1 });
+  });
+
+  it("a sikertelen próbálkozások száma, és feladás a korlátnál", () => {
+    expect(classifyScheduledReports([], now)).toEqual({ kind: "todo", failedAttempts: 0 });
+    expect(classifyScheduledReports([{ status: "failed", createdAt: ago(1) }, { status: "failed", createdAt: ago(1) }], now)).toEqual({ kind: "todo", failedAttempts: 2 });
+    expect(classifyScheduledReports(Array.from({ length: 3 }, () => ({ status: "failed", createdAt: ago(1) })), now)).toEqual({ kind: "gave_up" });
+  });
+});
+
+describe("kapcsoló és értesítés szövege", () => {
+  it("az ütemező alapból ki van kapcsolva", () => {
+    expect(isMonthlyReportSchedulerEnabled(undefined)).toBe(false);
+    expect(isMonthlyReportSchedulerEnabled("")).toBe(false);
+    expect(isMonthlyReportSchedulerEnabled("false")).toBe(false);
+    expect(isMonthlyReportSchedulerEnabled(" TRUE ")).toBe(true);
+  });
+
+  it("mintaadatnál nem szólít kiküldésre", () => {
+    expect(buildNotificationBody("2026. december", true)).toContain("Ne küldd ki");
+    expect(buildNotificationBody("2026. december", true)).not.toContain("küldd ki az ügyfélnek.");
+    expect(buildNotificationBody("2026. december", false)).toContain("küldd ki az ügyfélnek");
+  });
+});
+
+type Store = Record<string, Array<{ status: string; createdAt: Date }>>;
+
+function deps(overrides: Partial<MonthlyReportDeps> = {}, store: Store = { p2: [{ status: "rendered", createdAt: new Date() }] }): MonthlyReportDeps {
   return {
     now: () => bud("2027-01-04T07:00:00"),
     withLock: async (fn) => ({ acquired: true, value: await fn() }),
     listActiveProfileIds: vi.fn(async () => ["p1", "p2", "p3"]),
     isScheduleDisabled: vi.fn(async (id: string) => id === "p3"),
-    hasReport: vi.fn(async (id: string) => id === "p2"),
+    listScheduledReports: vi.fn(async (id: string) => store[id] ?? []),
     generateDraft: vi.fn(async (id: string) => `r-${id}`),
+    isDemoData: () => false,
     listRecipients: vi.fn(async () => ["u1", "u2"]),
     notify: vi.fn(async () => {}),
     ...overrides,
@@ -137,26 +183,63 @@ describe("runMonthlyReports", () => {
   it("csak a hiányzó vázlatot készíti el, és értesít", async () => {
     const d = deps();
     const res = await runMonthlyReports(d);
-    expect(res).toEqual({ status: "done", from: "2026-12-01", to: "2026-12-31", created: 1, existing: 1, disabled: 1, failed: 0, notified: 2 });
+    expect(res).toEqual({
+      status: "done", from: "2026-12-01", to: "2026-12-31",
+      created: 1, existing: 1, inProgress: 0, disabled: 1, failed: 0, gaveUp: 0, notified: 2,
+    });
+    expect(d.listActiveProfileIds).toHaveBeenCalledWith("2026-12-31");
     expect(d.generateDraft).toHaveBeenCalledTimes(1);
     expect(d.generateDraft).toHaveBeenCalledWith("p1", { from: "2026-12-01", to: "2026-12-31", label: "2026. december", monthKey: "2026-12" });
-    expect(d.hasReport).toHaveBeenCalledWith("p1", "2026-12-01", "2026-12-31");
+    expect(d.listScheduledReports).toHaveBeenCalledWith("p1", "2026-12-01", "2026-12-31");
     expect(d.notify).toHaveBeenCalledWith(expect.objectContaining({
       appUserId: "u1", profileId: "p1", title: MONTHLY_REPORT_NOTIFICATION_TITLE, actionUrl: "/riportok",
     }));
+    expect(isMonthSettled(res)).toBe(true);
   });
 
-  it("egy profil hibája nem állítja meg a többit, és arról nem megy értesítés", async () => {
+  it("mintaadatnál a figyelmeztető értesítés megy ki", async () => {
+    const d = deps({ isDemoData: () => true });
+    await runMonthlyReports(d);
+    expect(d.notify).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining("mintaadatból") }));
+  });
+
+  it("egy profil hibája nem állítja meg a többit; a hónap nyitva marad az újrapróbáláshoz", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const d = deps({
       isScheduleDisabled: vi.fn(async () => false),
-      hasReport: vi.fn(async () => false),
+      listScheduledReports: vi.fn(async () => []),
       generateDraft: vi.fn(async (id: string) => { if (id === "p1") throw new Error("boom"); return `r-${id}`; }),
       listRecipients: vi.fn(async () => ["u1"]),
     });
     const res = await runMonthlyReports(d);
     expect(res).toMatchObject({ created: 2, failed: 1, notified: 2 });
     expect(d.notify).not.toHaveBeenCalledWith(expect.objectContaining({ profileId: "p1" }));
+    expect(isMonthSettled(res)).toBe(false);
+  });
+
+  it("az utolsó sikertelen próbálkozás után hibaértesítés megy, utána feladja", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failedRow = () => ({ status: "failed", createdAt: new Date(0) });
+    const store: Store = { p1: [failedRow(), failedRow()] };
+    const d = deps({
+      listActiveProfileIds: vi.fn(async () => ["p1"]),
+      generateDraft: vi.fn(async () => { store.p1.push(failedRow()); throw new Error("boom"); }),
+      listRecipients: vi.fn(async () => ["u1"]),
+    }, store);
+    const first = await runMonthlyReports(d);
+    expect(first).toMatchObject({ failed: 1, notified: 1 });
+    expect(d.notify).toHaveBeenCalledWith(expect.objectContaining({ title: MONTHLY_REPORT_FAILURE_TITLE }));
+    const second = await runMonthlyReports(d);
+    expect(second).toMatchObject({ failed: 0, gaveUp: 1, notified: 0 });
+    expect(d.generateDraft).toHaveBeenCalledTimes(1);
+    expect(isMonthSettled(second)).toBe(true);
+  });
+
+  it("éppen futó vázlat mellé nem indít újat", async () => {
+    const d = deps({ listActiveProfileIds: vi.fn(async () => ["p1"]) }, { p1: [{ status: "rendering", createdAt: bud("2027-01-04T06:55:00") }] });
+    const res = await runMonthlyReports(d);
+    expect(res).toMatchObject({ inProgress: 1, created: 0 });
+    expect(isMonthSettled(res)).toBe(false);
   });
 
   it("értesítési hiba után a következő profil még elkészül", async () => {
@@ -178,20 +261,22 @@ describe("runMonthlyReports", () => {
 });
 
 describe("createMonthlyTicker", () => {
-  const done = { status: "done", from: "", to: "", created: 0, existing: 0, disabled: 0, failed: 0, notified: 0 } as const;
+  const done = { status: "done", from: "", to: "", created: 0, existing: 0, inProgress: 0, disabled: 0, failed: 0, gaveUp: 0, notified: 0 } as const;
 
   it("havonta egyszer fut, hibánál újrapróbál", async () => {
     const run = vi.fn<() => Promise<any>>()
       .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...done, failed: 1 })
       .mockResolvedValueOnce(done);
     const tick = createMonthlyTicker(run);
     expect(await tick(bud("2027-01-04T05:00:00"))).toBeNull(); // ablakon kívül
     expect(run).not.toHaveBeenCalled();
     await tick(bud("2027-01-04T06:10:00")); // DB-hiba → null
-    await tick(bud("2027-01-04T06:20:00")); // újra, sikeres
-    await tick(bud("2027-01-04T06:30:00")); // már lefutott
-    expect(run).toHaveBeenCalledTimes(2);
-    await tick(bud("2027-02-01T06:30:00")); // következő hónap
+    await tick(bud("2027-01-04T06:20:00")); // egy profil hibázott → nyitva marad
+    await tick(bud("2027-01-04T06:30:00")); // újra, rendezett
+    await tick(bud("2027-01-04T06:40:00")); // már lefutott
     expect(run).toHaveBeenCalledTimes(3);
+    await tick(bud("2027-02-01T06:30:00")); // következő hónap
+    expect(run).toHaveBeenCalledTimes(4);
   });
 });

@@ -11,10 +11,17 @@
  *   - Munkanap: hétfő–péntek, a magyar munkaszüneti napok nélkül (húsvét és pünkösd
  *     hétfő, nagypéntek is). Áthelyezett szombati munkanapot nem veszünk figyelembe.
  *   - Duplikáció ellen: MySQL GET_LOCK('report_monthly_drafts', 0), és profilonként
- *     DB-ellenőrzés (`hasReportForPeriod`, a MONTHLY_REPORT_CREATED_BY készítővel).
- *     Ismételt futás nem készít második vázlatot.
+ *     DB-ellenőrzés (`listReportsForPeriod`, a MONTHLY_REPORT_CREATED_BY készítővel):
+ *     kész (rendered/delivered) vagy éppen futó vázlat mellé nem készül új. A sikertelen
+ *     vagy félbemaradt próbálkozást a következő tick újra próbálja, profilonként
+ *     legfeljebb MAX_MONTHLY_ATTEMPTS-szer; az utolsó után értesítés megy.
+ *   - A hónap közben létrehozott profil nem kap vázlatot az előző hónapra.
+ *   - Mintaadatnál az értesítés kifejezetten azt mondja, hogy ne küldjék ki.
  *   - Kikapcsolás profilonként: ha a profil `report_schedules` sora `active = false`,
- *     kimarad. Sor hiányában a profil részt vesz.
+ *     kimarad. Sor hiányában a profil részt vesz. A sor többi mezőjét (`dayOfMonth`,
+ *     `recipients`, `templateKey`) ez az ütemező nem használja: mindig az első
+ *     munkanapon, alap sablonnal fut, és csak az alkalmazáson belül értesít.
+ *   - Alapból KIKAPCSOLT: `MONTHLY_REPORT_SCHEDULER_ENABLED=true` kapcsolja be.
  *   - Egy profil hibája nem állítja meg a többit; a félbemaradt riport `failed` lesz.
  *
  * Napló: csak profilId, hibaosztály és rövid üzenet.
@@ -157,6 +164,7 @@ export function buildCoverLetterDraft(input: { periodLabel: string; kpis: Kpi[];
     "Ha kérdésed van, vagy szeretnéd átbeszélni a következő hónap terveit, írj nyugodtan.",
     "",
     "Üdvözlettel:",
+    "[Név]",
   );
   const text = lines.join("\n");
   return input.demo ? `[Mintaadat – ne küldd ki]\n\n${text}` : text;
@@ -164,68 +172,136 @@ export function buildCoverLetterDraft(input: { periodLabel: string; kpis: Kpi[];
 
 // ─── A havi futás ───────────────────────────────────────────────────────────
 
+/** Profilonként legfeljebb ennyi sikertelen próbálkozás egy hónapra. */
+export const MAX_MONTHLY_ATTEMPTS = 3;
+/** Ennél régebbi `rendering` sor félbemaradt futásnak számít (pl. újraindulás közben). */
+export const STALE_RENDERING_MS = 30 * 60 * 1000;
+
+export const MONTHLY_REPORT_FAILURE_TITLE = "Nem sikerült elkészíteni a havi riport vázlatát";
+
+export type ScheduledReportRow = { status: string; createdAt: Date | string };
+
+export type ScheduledReportState =
+  | { kind: "done" }
+  | { kind: "in_progress" }
+  | { kind: "gave_up" }
+  | { kind: "todo"; failedAttempts: number };
+
+/**
+ * A profil időszakra készült ütemezett riportjaiból: kész (rendered/delivered),
+ * éppen fut (friss rendering), feladva (elérte a próbálkozási korlátot), vagy
+ * még elkészítendő (a korábbi sikertelen próbálkozások számával).
+ */
+export function classifyScheduledReports(rows: ScheduledReportRow[], now: Date): ScheduledReportState {
+  if (rows.some((r) => r.status === "rendered" || r.status === "delivered")) return { kind: "done" };
+  let failedAttempts = 0;
+  for (const r of rows) {
+    const age = now.getTime() - new Date(r.createdAt).getTime();
+    if (r.status === "rendering" || r.status === "pending") {
+      if (age < STALE_RENDERING_MS) return { kind: "in_progress" };
+      failedAttempts++;
+    } else if (r.status === "failed") {
+      failedAttempts++;
+    }
+  }
+  return failedAttempts >= MAX_MONTHLY_ATTEMPTS ? { kind: "gave_up" } : { kind: "todo", failedAttempts };
+}
+
 export type MonthlyReportDeps = {
   now(): Date;
   withLock<T>(fn: () => Promise<T>): Promise<LockOutcome<T>>;
-  listActiveProfileIds(): Promise<string[]>;
+  /** Az aktív profilok, amelyek az időszak végéig már léteztek (később létrehozott profil nem kap visszamenőleges vázlatot). */
+  listActiveProfileIds(createdUntil: string): Promise<string[]>;
   isScheduleDisabled(profileId: string): Promise<boolean>;
-  hasReport(profileId: string, from: string, to: string): Promise<boolean>;
+  listScheduledReports(profileId: string, from: string, to: string): Promise<ScheduledReportRow[]>;
   /** Elkészíti a vázlatot (riport + kísérőlevél); a riport azonosítóját adja vissza. */
   generateDraft(profileId: string, period: { from: string; to: string; label: string }): Promise<string>;
+  /** Mintaadatból készülnek-e a riportok (ilyenkor az értesítés nem szólít kiküldésre). */
+  isDemoData(): boolean;
   listRecipients(profileId: string): Promise<string[]>;
   notify(n: { appUserId: string; profileId: string; title: string; body: string; actionUrl: string }): Promise<void>;
 };
 
 export type MonthlyReportResult =
   | { status: "skipped"; reason: "busy" | "error" }
-  | { status: "done"; from: string; to: string; created: number; existing: number; disabled: number; failed: number; notified: number };
+  | {
+      status: "done"; from: string; to: string;
+      created: number; existing: number; inProgress: number; disabled: number; failed: number; gaveUp: number; notified: number;
+    };
 
-export function buildNotificationBody(periodLabel: string): string {
-  return `Elkészült a ${periodLabel}i riport vázlata kísérőlevéllel. Nézd át, és ha rendben van, küldd ki az ügyfélnek.`;
+export function buildNotificationBody(periodLabel: string, demo: boolean): string {
+  return demo
+    ? `Elkészült a ${periodLabel}i riport vázlata, de még mintaadatból. Ne küldd ki az ügyfélnek, amíg nincs élő adatforrás.`
+    : `Elkészült a ${periodLabel}i riport vázlata kísérőlevéllel. Nézd át, és ha rendben van, küldd ki az ügyfélnek.`;
+}
+
+export function buildFailureNotificationBody(periodLabel: string): string {
+  return `A ${periodLabel}i riport vázlatát többszöri próbálkozás után sem sikerült elkészíteni. A Riportok oldalon kézzel is elkészítheted.`;
+}
+
+async function notifyAll(deps: MonthlyReportDeps, profileId: string, title: string, body: string): Promise<number> {
+  let sent = 0;
+  try {
+    for (const appUserId of await deps.listRecipients(profileId)) {
+      await deps.notify({ appUserId, profileId, title, body, actionUrl: MONTHLY_REPORT_ACTION_URL });
+      sent++;
+    }
+  } catch (err) {
+    const info = describeError(err);
+    console.error(`[MonthlyReports] profil=${profileId}: értesítési hiba: ${info.name}: ${info.message}`);
+  }
+  return sent;
 }
 
 export async function runMonthlyReports(deps: MonthlyReportDeps): Promise<MonthlyReportResult> {
   const { day } = budapestClock(deps.now());
   const period = previousMonthPeriod(day);
   const outcome = await deps.withLock(async () => {
-    const result = { status: "done" as const, from: period.from, to: period.to, created: 0, existing: 0, disabled: 0, failed: 0, notified: 0 };
-    for (const profileId of await deps.listActiveProfileIds()) {
+    const result = {
+      status: "done" as const, from: period.from, to: period.to,
+      created: 0, existing: 0, inProgress: 0, disabled: 0, failed: 0, gaveUp: 0, notified: 0,
+    };
+    for (const profileId of await deps.listActiveProfileIds(period.to)) {
+      let failedAttempts = 0;
       try {
         if (await deps.isScheduleDisabled(profileId)) {
           result.disabled++;
           continue;
         }
-        if (await deps.hasReport(profileId, period.from, period.to)) {
-          result.existing++;
-          continue;
-        }
+        const state = classifyScheduledReports(await deps.listScheduledReports(profileId, period.from, period.to), deps.now());
+        if (state.kind === "done") { result.existing++; continue; }
+        if (state.kind === "in_progress") { result.inProgress++; continue; }
+        if (state.kind === "gave_up") { result.gaveUp++; continue; }
+        failedAttempts = state.failedAttempts;
         await deps.generateDraft(profileId, period);
         result.created++;
       } catch (err) {
         result.failed++;
         const info = describeError(err);
-        console.error(`[MonthlyReports] profil=${profileId}: ${info.name}: ${info.message}`);
+        console.error(`[MonthlyReports] profil=${profileId} próbálkozás ${failedAttempts + 1}/${MAX_MONTHLY_ATTEMPTS}: ${info.name}: ${info.message}`);
+        // Az utolsó próbálkozás után egyszer szólunk; a korlát miatt többször nem.
+        if (failedAttempts + 1 >= MAX_MONTHLY_ATTEMPTS) {
+          result.notified += await notifyAll(deps, profileId, MONTHLY_REPORT_FAILURE_TITLE, buildFailureNotificationBody(period.label));
+        }
         continue;
       }
-      try {
-        const body = buildNotificationBody(period.label);
-        for (const appUserId of await deps.listRecipients(profileId)) {
-          await deps.notify({ appUserId, profileId, title: MONTHLY_REPORT_NOTIFICATION_TITLE, body, actionUrl: MONTHLY_REPORT_ACTION_URL });
-          result.notified++;
-        }
-      } catch (err) {
-        const info = describeError(err);
-        console.error(`[MonthlyReports] profil=${profileId}: értesítési hiba: ${info.name}: ${info.message}`);
-      }
+      result.notified += await notifyAll(deps, profileId, MONTHLY_REPORT_NOTIFICATION_TITLE, buildNotificationBody(period.label, deps.isDemoData()));
     }
     return result;
   });
   return outcome.acquired ? outcome.value : { status: "skipped", reason: outcome.reason };
 }
 
+/** A hónap lezárható-e: minden profil kész, kikapcsolt vagy feladott. Különben a következő tick újra próbál. */
+export function isMonthSettled(result: MonthlyReportResult): boolean {
+  if (result.status === "skipped") return result.reason === "busy";
+  return result.failed === 0 && result.inProgress === 0;
+}
+
 /**
- * Hónapra kulcsolt kapu a tickek fölött (memóriában). Csak lefutott vagy foglalt zár
- * miatt kihagyott futás után jelöli késznek; hibánál a következő tick újra próbálja.
+ * Hónapra kulcsolt kapu a tickek fölött (memóriában). Csak rendezett hónap (minden
+ * profil kész, kikapcsolt vagy feladott) vagy foglalt zár után jelöli késznek; hibánál
+ * a következő tick újra próbálja (profilonként legfeljebb MAX_MONTHLY_ATTEMPTS-szer).
  */
 export function createMonthlyTicker(run: () => Promise<MonthlyReportResult | null>) {
   let lastRunMonth: string | null = null;
@@ -236,7 +312,7 @@ export function createMonthlyTicker(run: () => Promise<MonthlyReportResult | nul
     running = true;
     try {
       const result = await run();
-      if (result && (result.status === "done" || result.reason === "busy")) lastRunMonth = decision.month;
+      if (result && isMonthSettled(result)) lastRunMonth = decision.month;
       return result;
     } finally {
       running = false;
@@ -261,9 +337,15 @@ async function createDbDeps(): Promise<MonthlyReportDeps | null> {
   return {
     now: () => new Date(),
     withLock: (fn) => withMysqlLock(pool as unknown as LockPool, MONTHLY_REPORT_LOCK_NAME, fn),
-    listActiveProfileIds: () => db.listActiveProfileIds(),
+    listActiveProfileIds: async (createdUntil) => {
+      const end = new Date(`${createdUntil}T23:59:59Z`).getTime();
+      return (await db.getAllProfiles())
+        .filter((p) => p.active && new Date(p.createdAt).getTime() <= end)
+        .map((p) => p.id);
+    },
     isScheduleDisabled: (profileId) => db.isReportScheduleDisabled(profileId),
-    hasReport: (profileId, from, to) => db.hasReportForPeriod(profileId, from, to, MONTHLY_REPORT_CREATED_BY),
+    listScheduledReports: (profileId, from, to) => db.listReportsForPeriod(profileId, from, to, MONTHLY_REPORT_CREATED_BY),
+    isDemoData,
     generateDraft: async (profileId, period) => {
       const profile = await db.getProfileById(profileId);
       if (!profile) throw new Error("A profil nem található");
@@ -323,7 +405,12 @@ async function runOnce(): Promise<MonthlyReportResult | null> {
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
-/** Indítás a szerverrel együtt (productionben alapból be; MONTHLY_REPORT_SCHEDULER_ENABLED=false kikapcsolja). */
+/** Indítás a szerverrel együtt. Alapból ki; MONTHLY_REPORT_SCHEDULER_ENABLED=true kapcsolja be. */
+export function isMonthlyReportSchedulerEnabled(raw: string | undefined): boolean {
+  return raw?.trim().toLowerCase() === "true";
+}
+
+/** A havi ütemező indítása (csak egyszer; `enabled` nélkül nem indul). */
 export function startMonthlyReportScheduler(opts: { enabled: boolean }) {
   if (!opts.enabled || timer) return;
   console.log("[MonthlyReports] Elindult — a hónap első munkanapján elkészíti az előző havi riportvázlatokat.");

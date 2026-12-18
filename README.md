@@ -587,7 +587,7 @@ growth_engine/
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URL` | Google OAuth webes kliens a GA4 és a Search Console riportadatához (csak olvasó scope-ok). A redirect URL: `<APP_URL>/api/oauth/google/callback`. Bármelyik hiányában a csatlakozás gomb le van tiltva (fail-closed). Beállítás: DEVELOPER_HANDBOOK → „Google-adatforrások (GA4 + Search Console)” | ⬜ |
 | `LIVE_METRIC_PLATFORMS` | Élő riportadat platformonként, vesszővel: `ga4`, `search_console`. Alapból üres → minden platform mintaadat. A `google_ads` / `meta_ads` még nem élesíthető (figyelmeztetéssel kimarad, mintaadat marad) | ⬜ |
 | `REPORT_SYNC_SCHEDULER_ENABLED` | Napi riport-adatszinkron (hajnalban, Europe/Budapest, az előző 3 napra); productionben alapból be, `false` kikapcsolja | ⬜ |
-| `MONTHLY_REPORT_SCHEDULER_ENABLED` | Havi riport-vázlatok kísérőlevél-piszkozattal a hónap első munkanapján (Europe/Budapest, 06:00-tól, az előző hónapra); productionben alapból be, `false` kikapcsolja | ⬜ |
+| `MONTHLY_REPORT_SCHEDULER_ENABLED` | Havi riport-vázlatok kísérőlevél-piszkozattal a hónap első munkanapján (Europe/Budapest, 06:00-tól, az előző hónapra); alapból ki, `true` kapcsolja be | ⬜ |
 | `SOCIAL_META_TIKTOK_ENABLED`, `HEYGEN_VIDEO_ENABLED`, `NEWSLETTER_ENABLED` | Funkciókapcsolók, alapból ki (lásd [Állapot a G0 után](#állapot-a-g0-után)) | ⬜ |
 | `PAGESPEED_API_KEY`, `SENTRY_DSN`, `HEYGEN_API_KEY` | Opcionális szolgáltatások | ⬜ |
 
