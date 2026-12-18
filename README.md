@@ -93,14 +93,16 @@ A platform **kétszintű hozzáférési modellt** alkalmaz: a **super admin** (�
 
 ### Előfizetési csomagok
 
-Az árak és a havi AI-keretek a kódban: `server/stripe/products.ts` (ár), `server/authDb.ts` → `AI_PLAN_LIMITS` (keret funkciónként).
+Az árak és a havi AI-keretek a kódban: `server/stripe/products.ts` (ár), `server/authDb.ts` → `AI_PLAN_TOTAL_LIMITS` (teljes havi keret) és `AI_PLAN_LIMITS` (funkciónkénti számok).
 
-| Csomag | Havi ár | Éves ár | Fő keretek havonta |
-|---|---|---|---|
-| **Free** | 0 Ft | – | 1 stratégia, 5 poszt, 1 SEO-audit, kép és videó nélkül |
-| **Starter** | 9 900 Ft | 99 000 Ft | 5 stratégia, 50 poszt, 3 SEO-audit, 5 kép |
-| **Pro** | 24 900 Ft | 249 000 Ft | 20 stratégia, 300 poszt, 10 SEO-audit, 30 kép, 5 videó |
-| **Agency** | 49 900 Ft | 499 000 Ft | 60 stratégia, 1000 poszt, 30 SEO-audit, 100 kép, 15 videó |
+| Csomag | Havi ár | Éves ár | Teljes havi AI-keret | Csomagkártyán ígért számok |
+|---|---|---|---|---|
+| **Free** | 0 Ft | – | 17 | 1 stratégia, 5 poszt, 1 SEO-audit, kép és videó nélkül |
+| **Starter** | 9 900 Ft | 99 000 Ft | 121 | 5 stratégia, 50 poszt, 3 SEO-audit, 5 kép |
+| **Pro** | 24 900 Ft | 249 000 Ft | 556 | 20 stratégia, 300 poszt, 10 SEO-audit, 30 kép, 5 videó |
+| **Agency** | 49 900 Ft | 499 000 Ft | 1808 | 60 stratégia, 1000 poszt, 30 SEO-audit, 100 kép, 15 videó |
+
+Minden AI-generálás a teljes havi keretből fogy. Külön kemény korlát csak a SEO-auditra és a képre van, és teljesen tiltott az a funkció, amelynek a száma 0 (pl. videó Free és Starter csomagban). A többi szám (stratégia, poszt) a csomagkártya ígérete, nem külön korlát.
 
 Nyilvános önkiszolgáló regisztráció a terv szerint csak a G3 kapuja után indul.
 
@@ -448,11 +450,11 @@ appUserProcedure.query(({ ctx }) => {
 
 ### AI használat limitek
 
-A keret funkciónként havi darabszám (`server/authDb.ts` → `AI_PLAN_LIMITS`): stratégia, tartalomterv, poszt, kampány, cégintelligencia, napi feladatok, SEO-audit, kép, videó és egyéb. A csomagonkénti fő számok az [Előfizetési csomagok](#előfizetési-csomagok) táblában vannak.
+A szabály a `server/authDb.ts` → `checkAiUsageLimit`-ben van: csomagonként egy teljes havi keret (`AI_PLAN_TOTAL_LIMITS`), és ezen felül külön darabkorlát a `STRICT_FEATURES` funkciókra (SEO-audit, kép). Ha egy funkció száma a csomagban 0, az teljesen tiltott. A számok az [Előfizetési csomagok](#előfizetési-csomagok) táblában vannak.
 
 ### Limit ellenőrzés folyamata
 
-1. AI generálás előtt a szerver ellenőrzi a felhasználó csomagjának keretét az adott funkcióra; ha elfogyott, emberi nyelvű hibát ad.
+1. AI generálás előtt a szerver ellenőrzi a teljes havi keretet, a SEO-auditnál és a képnél a külön korlátot is; ha elfogyott, emberi nyelvű hibát ad.
 2. Sikeres generálás után a használat az `ai_usage` táblába kerül.
 3. A felület a profil menüben mutatja a csomagot és a maradék keretet, „Csomag frissítése” lehetőséggel.
 
@@ -549,8 +551,8 @@ growth_engine/
 │   ├── src/
 │   │   ├── pages/          ← Oldal szintű komponensek
 │   │   ├── components/     ← Újrafelhasználható UI (shadcn/ui)
-│   │   ├── contexts/       ← React context-ek (Auth, Theme, Language, Profile, Data)
-│   │   ├── hooks/          ← Custom hook-ok (useAppAuth, useProfile, useData)
+│   │   ├── contexts/       ← React context-ek (Data, Language, Profile, Theme)
+│   │   ├── hooks/          ← Custom hook-ok (pl. useAppAuth, useSubscription, useActiveProject)
 │   │   ├── lib/            ← tRPC kliens, utils
 │   │   ├── App.tsx         ← Route-ok és layout
 │   │   ├── main.tsx        ← Provider-ek, tRPC inicializálás
@@ -632,7 +634,7 @@ pnpm test    # Vitest, server/*.test.ts
 pnpm build   # production build
 ```
 
-A tesztek a `server/*.test.ts` fájlokban vannak (kb. 60 fájl), valós DB, LLM vagy külső fiók nélkül, mockolt függőségekkel. A CI (`.github/workflows/ci.yml`, „tsc + tesztek + build”) minden PR-on mindhármat lefuttatja. Új funkcióhoz kötelező tesztet írni.
+A tesztek a `server/*.test.ts` fájlokban vannak (kb. 55 fájl), valós DB, LLM vagy külső fiók nélkül, mockolt függőségekkel. A CI (`.github/workflows/ci.yml`, „tsc + tesztek + build”) minden PR-on mindhármat lefuttatja. Új funkcióhoz kötelező tesztet írni.
 
 ---
 
@@ -666,7 +668,7 @@ Az aktuális fázisterv és a kapuk: [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`]
 
 | Fázis | Mi | Állapot |
 |---|---|---|
-| **G0** · Takarítás és határ | Manus-maradványok, Sales/Leads kivezetése, kapcsolók, Anthropic | Nagy része kész; a leads/outbound táblák törlése és a Google OAuth-ellenőrzés nyitott |
+| **G0** · Takarítás és határ | Manus-maradványok, Sales/Leads kivezetése, kapcsolók, Anthropic | Nagy része kész; a régi outbound táblák törlése és a Google OAuth-ellenőrzés nyitott |
 | **G1** · Valós adat és havi riport | GA4, Search Console, Google Ads, Social Hub-metrikák, napi szinkron, márkák, Word/PDF | Nagy része kész; a Meta Ads-adapter és a januári kapu nyitott |
 | **G2** · Integráció és kivezetés | Küldés a Social Hubba, webhook, márkaprofil-szinkron | Kész, a régi publikáló kód törlése vár |
 | **G3** · Zárt kör | Havi riport-ütemezés, teljesítmény-visszacsatolás, stratégiai feladatok a publikálásból, közös bejelentkezés | Folyamatban |
@@ -692,7 +694,7 @@ A régi, sprint alapú fejlesztési napló (MVP 1.0 – Sprint 54) archiválva: 
 
 ## Licenc
 
-MIT License – részletekért lásd a `LICENSE` fájlt.
+MIT License (a `package.json` szerint; külön `LICENSE` fájl nincs).
 
 ---
 
