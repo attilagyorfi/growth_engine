@@ -95,14 +95,14 @@ A platform **kétszintű hozzáférési modellt** alkalmaz: a **super admin** (�
 
 Az árak és a havi AI-keretek a kódban: `server/stripe/products.ts` (ár), `server/authDb.ts` → `AI_PLAN_TOTAL_LIMITS` (teljes havi keret) és `AI_PLAN_LIMITS` (funkciónkénti számok).
 
-| Csomag | Havi ár | Éves ár | Teljes havi AI-keret | Csomagkártyán ígért számok |
+| Csomag | Havi ár | Éves ár | Teljes havi AI-keret | Funkciónkénti számok (`AI_PLAN_LIMITS`) |
 |---|---|---|---|---|
 | **Free** | 0 Ft | – | 17 | 1 stratégia, 5 poszt, 1 SEO-audit, kép és videó nélkül |
 | **Starter** | 9 900 Ft | 99 000 Ft | 121 | 5 stratégia, 50 poszt, 3 SEO-audit, 5 kép |
 | **Pro** | 24 900 Ft | 249 000 Ft | 556 | 20 stratégia, 300 poszt, 10 SEO-audit, 30 kép, 5 videó |
 | **Agency** | 49 900 Ft | 499 000 Ft | 1808 | 60 stratégia, 1000 poszt, 30 SEO-audit, 100 kép, 15 videó |
 
-Minden AI-generálás a teljes havi keretből fogy. Külön kemény korlát csak a SEO-auditra és a képre van, és teljesen tiltott az a funkció, amelynek a száma 0 (pl. videó Free és Starter csomagban). A többi szám (stratégia, poszt) a csomagkártya ígérete, nem külön korlát.
+Az AI-generálás általában a teljes havi keretből fogy. Külön kemény korlát a SEO-auditra és a képre van, és teljesen tiltott az a funkció, amelynek a száma 0. A többi funkciónkénti szám (stratégia, poszt) nem külön korlát. Kivételek: az onboarding AI-hívásai külön, havi 20-as keretből mennek; a super_admin korlátlan; a HeyGen-videónak saját szabálya van (`server/routers/heygen.ts`: csak Pro és Agency, alapból kikapcsolva). A csomagkártyák szövege a `client/src/pages/Register.tsx`-ben van.
 
 Nyilvános önkiszolgáló regisztráció a terv szerint csak a G3 kapuja után indul.
 
@@ -284,7 +284,7 @@ A séma (`drizzle/schema.ts`) **52 táblát** tartalmaz; a migrációk a `drizzl
 
 | Tábla | Leírás |
 |---|---|
-| `social_connections`, `social_tokens`, `scheduled_posts`, `publishing_logs`, `social_profile_cache` | Régi OAuth-kapcsolatok, időzítő és napló; törlésük a G2 utolsó tétele |
+| `social_connections`, `social_tokens`, `scheduled_posts`, `publishing_logs`, `social_profile_cache` | Régi OAuth-kapcsolatok, időzítő, napló és profil-gyorsítótár; a `social_connections`, `scheduled_posts` és `social_tokens` törlése a G2 utolsó tétele |
 
 ### Egyéb
 
@@ -326,11 +326,10 @@ LocalStorage alapú draft mentés, visszatöltés banner, onboarding completion 
 
 Operatív vezérlőpult az aktuális feladatokkal:
 
-- **Jóváhagyásra vár** – tartalmak és stratégiák, amelyek döntést igényelnek
-- **Heti prioritások** – AI által javasolt legfontosabb teendők
-- **Ütemezett tartalmak** – következő 7 nap publikálási terve
+- **Mi a dolgom ma?** – naponta egyszer készülő AI-teendők, beállítási folyamat-térkép
+- **Ütemezett tartalmak** – a következő posztok
+- **Jóváhagyásra vár** – tartalmak, amelyek döntést igényelnek
 - **KPI összefoglaló** – hírlevél-feliratkozók, elkészült tartalmak, kampányok, AI-keret
-- **Aktivitás stream** – legutóbbi műveletek időrendben
 
 ### 5. Cégintelligencia (`/intelligencia`)
 
@@ -379,11 +378,7 @@ Kampány tervező és követő modul:
 
 ### 10. Analitika (`/analitika`)
 
-Teljesítmény mérőszámok és AI-alapú értelmezés:
-
-- Tartalom volumen és csatornánkénti teljesítmény
-- AI insight layer: mi teljesít jól/rosszul és miért
-- Konkrét következő lépés javaslatok
+Teljesítmény-mérőszámok három fülön: **Áttekintés** (feliratkozók, tartalmak, publikált és ütemezett posztok), **Csatornák** és **Konverzió** (a riportadatból). Az AI-alapú értelmezés a Stratégia oldalon van.
 
 ### 11. Settings (`/beallitasok`)
 
@@ -420,7 +415,7 @@ Egyetlen autentikáció él: saját email+jelszó auth.
 - Bejelentkezés: JWT token, `app_token` HttpOnly cookie, 30 napos lejárat
 - Session: `appUserProcedure` middleware ellenőrzi minden védett route-on
 
-A régi Manus OAuth-bridge a G0-ban törlődött. A Social Hubbal közös bejelentkezés a G3-ban jön.
+A régi Manus OAuth-bridge a G0-ban törlődött. A Social Hubbal közös bejelentkezés előkészítése a G3-ban van.
 
 ### Role-based access control
 
@@ -438,10 +433,9 @@ appUserProcedure.query(({ ctx }) => {
   return getDataForUser(ctx.appUser.id);
 });
 
-// Frontend – ProtectedRoute wrapper
-<ProtectedRoute>
-  <Dashboard />
-</ProtectedRoute>
+// Frontend – útvonal-wrapperek a client/src/App.tsx-ben
+<Route path="/iranyitopult" component={() => <AppRoute component={Dashboard} />} />
+// AdminRoute: csak super_admin; OnboardingRoute: onboarding alatt
 ```
 
 ---
@@ -634,7 +628,7 @@ pnpm test    # Vitest, server/*.test.ts
 pnpm build   # production build
 ```
 
-A tesztek a `server/*.test.ts` fájlokban vannak (kb. 55 fájl), valós DB, LLM vagy külső fiók nélkül, mockolt függőségekkel. A CI (`.github/workflows/ci.yml`, „tsc + tesztek + build”) minden PR-on mindhármat lefuttatja. Új funkcióhoz kötelező tesztet írni.
+A tesztek főleg a `server/*.test.ts` fájlokban vannak, néhány a `server/_core` és a `client/src/lib` alatt (összesen kb. 60 fájl), valós DB, LLM vagy külső fiók nélkül, mockolt függőségekkel. A CI (`.github/workflows/ci.yml`, „tsc + tesztek + build”) minden PR-on mindhármat lefuttatja. Új funkcióhoz kötelező tesztet írni.
 
 ---
 
