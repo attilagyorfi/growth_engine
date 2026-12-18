@@ -2,13 +2,13 @@
 
 > **AI-alapú marketing operációs rendszer ügynökségek és vállalkozások számára**
 
-A G2A Growth Engine egy teljes körű SaaS platform, amely mesterséges intelligenciával segíti a marketing stratégia alkotást, tartalom gyártást, lead generálást és kampánykezelést – egyetlen integrált felületen. A rendszer elsősorban marketing ügynökségek számára készült, akik több ügyfelet kezelnek párhuzamosan, de önálló vállalkozók és növekedési fázisban lévő cégek számára is ideális.
+A G2A Growth Engine egy SaaS platform, amely mesterséges intelligenciával segíti a marketingstratégia alkotását, a tartalomtervezést és -gyártást, a kampánykezelést és a havi ügyfélriportot. A közösségi közzététel a testvértermék, a **Social Hub** dolga. A rendszer elsősorban marketing ügynökségek számára készült, akik több ügyfelet kezelnek párhuzamosan, de önálló vállalkozók és növekedési fázisban lévő cégek számára is ideális.
 
 ---
 
 ## Tartalomjegyzék
 
-1. [Állapot a G0 után](#állapot-a-g0-után)
+1. [Jelenlegi állapot](#jelenlegi-állapot)
 2. [Projekt célja](#projekt-célja)
 3. [Végső rendeltetés és üzleti modell](#végső-rendeltetés-és-üzleti-modell)
 4. [Technológiai stack](#technológiai-stack)
@@ -27,9 +27,9 @@ A G2A Growth Engine egy teljes körű SaaS platform, amely mesterséges intellig
 
 ---
 
-## Állapot a G0 után
+## Jelenlegi állapot
 
-> 2026. novemberi állapot, a kódból ellenőrizve. Az alábbi régebbi fejezetek egy része a Manus-korszakot (Sprint 11) írja le; ahol ellentmondanak, **ez a szakasz a mérvadó**. A fázisterv: [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`](docs/termekcsalad/GROWTH_ENGINE_TERV.md).
+> 2026. decemberi állapot, a kódból ellenőrizve (G0 és G1 kész, G2 nagy része kész). A fázisterv: [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`](docs/termekcsalad/GROWTH_ENGINE_TERV.md).
 
 ### Mi él
 
@@ -40,14 +40,15 @@ A G2A Growth Engine egy teljes körű SaaS platform, amely mesterséges intellig
 | LLM | **Anthropic Claude** az élő szolgáltató; **OpenAI** tartalékként env-ből visszaállítható. Minden AI-hívás egyetlen ponton, az `invokeLLM`-en megy át | `server/_core/llm.ts`, `server/_core/anthropicAdapter.ts`, `server/_core/env.ts` |
 | Fizetés | **Stripe** Checkout + webhook (`/api/stripe/webhook`), HUF-árak, csomagok: Starter / Pro / Agency | `server/stripe/` |
 | Tartalomstúdió | AI-tartalomgyártás, naptár, jóváhagyás, időzítés (`/tartalom-studio`) | `client/src/pages/ContentStudio.tsx`, `server/routers/content.ts` |
-| Riportok | Havi riport AI-összefoglalóval (`/riportok`), letölthető PDF-ként és Word-fájlként (szerveroldali export, `reports.exportPdf` / `exportDocx`) — alapból **mintaadattal**; a GA4 és a Search Console Google-csatlakozással élő adatot ad, ha a `LIVE_METRIC_PLATFORMS` bekapcsolja (a Google Ads és a Meta Ads adaptere még hátravan) | `server/routers/reports.ts`, `server/reports/` |
+| Riportok | Havi riport AI-összefoglalóval (`/riportok`), letölthető PDF-ként és Word-fájlként (szerveroldali export, `reports.exportPdf` / `exportDocx`), márkánként vagy összesítve. Alapból **mintaadattal**; a GA4, a Search Console és a Google Ads Google-csatlakozással élő adatot ad, ha a `LIVE_METRIC_PLATFORMS` bekapcsolja (a Meta Ads adaptere még hátravan). A közösségi metrikák a Social Hubból jönnek. Napi hajnali adatszinkron (`reportSyncScheduler.ts`), havi riport-vázlat kísérőlevéllel a hónap első munkanapján (`monthlyReportScheduler.ts`, alapból ki) | `server/routers/reports.ts`, `server/reports/` |
 | Egyéb | Onboarding, Cégintelligencia, Stratégia, Kampányok, Analitika, AI-író, SEO-audit, Copilot-asszisztens, értesítések, projektek (admin) | `client/src/App.tsx` útvonalai |
-| Közösségi kapcsolatok | **LinkedIn** csatlakoztatás és közzététel működik; a meglévő FB/IG-kapcsolatok is működnek (lásd lent) | `server/routers/social.ts`, `server/scheduler.ts` |
+| Social Hub-integráció | Kapcsolat és `external_ref` párosítás a Beállításokban, „Küldés a Social Hubba” a Tartalomstúdióból (poszt vagy teljes hónap, vázlatként), webhook az állapotokhoz, márkaprofil-szinkron mentéskor | `server/socialHub/`, `server/routers/socialHub.ts` |
+| Közösségi kapcsolatok (kivezetés alatt) | A régi **LinkedIn**- és FB/IG-kapcsolatokon a közvetlen közzététel és az időzítő még fut (lásd lent) | `server/routers/social.ts`, `server/scheduler.ts` |
 | Fájltárolás | Vercel Blob | `server/storage.ts` |
 
 Az LLM-szolgáltatót a Railway env-ben lehet váltani: `LLM_PROVIDER=anthropic` vagy `LLM_PROVIDER=openai`, a modellt a `LLM_MODEL` adja, a kulcs az `ANTHROPIC_API_KEY`, illetve az `OPENAI_API_KEY`. A Manus LLM-ág megszűnt.
 
-A Sales/Leads modul (`/ertekesites`) nem érhető el, az útvonal az irányítópultra irányít át. A régi leads/outbound táblák törlése külön, jóváhagyott migrációval történik majd.
+A Sales/Leads modul (`/ertekesites`) nem érhető el, az útvonal az irányítópultra irányít át. A `leads` tábla most a hírlevél-feliratkozókat tárolja; a régi outbound táblák törlése külön, jóváhagyott migrációval történik majd.
 
 ### Mi van kapcsoló mögött
 
@@ -61,7 +62,7 @@ A kapcsolók egy helyen vannak: [`server/featureFlags.ts`](server/featureFlags.t
 
 ### Publikálás: a Social Hub dolga
 
-A **Growth Engine nem publikál**: tartalmat tervez, gyárt és riportol. A közösségi közzététel a **Social Hub** feladata (lásd `docs/termekcsalad/`). A Growth Engine Meta- és TikTok-appja nem megy App Review-ra. Átmenetileg, a Social Hub-integrációig (G2) a meglévő LinkedIn- és FB/IG-kapcsolatokon a közvetlen közzététel és az időzítő még fut, de új FB/IG/TikTok-csatornát a Growth Engine-be már nem lehet bekötni.
+A **Growth Engine nem publikál**: tartalmat tervez, gyárt és riportol. A közösségi közzététel a **Social Hub** feladata (lásd `docs/termekcsalad/`). A Growth Engine Meta- és TikTok-appja nem megy App Review-ra. A Social Hub-integráció (G2) elkészült: a tartalom a Tartalomstúdióból vázlatként a Social Hubba küldhető, ott hagyják jóvá és publikálják. A régi közvetlen közzététel és az időzítő a meglévő kapcsolatokon addig fut, amíg minden ügyfél a Social Hubon publikál; utána a publikáló kód és táblái törlődnek. Új FB/IG/TikTok-csatornát a Growth Engine-be már nem lehet bekötni.
 
 ---
 
@@ -71,8 +72,9 @@ A G2A Growth Engine célja, hogy a marketing ügynökségek és vállalkozások 
 
 - **Automatizálja a stratégiaalkotást** – az ügyfél weboldala és iparági adatai alapján AI generál teljes marketing stratégiát, brand DNA-t, célcsoport térképet és versenytárs elemzést.
 - **Gyorsítja a tartalomgyártást** – AI-alapú szövegírás (social poszt, email, blog, hirdetés) a brand hangja és a tartalmi pillérek alapján.
-- ~~**Kezeli az értékesítési folyamatot**~~ – *a Sales/Leads modul a G0-ban kikerült, lásd [Állapot a G0 után](#állapot-a-g0-után).*
-- **Kampányokat tervez és követ** – kampányok brief-től a publikálásig, jóváhagyási munkafolyamattal.
+- **Havi riportot készít** – GA4-, Search Console-, Google Ads- és Social Hub-adatból, AI vezetői összefoglalóval, Word- és PDF-exporttal.
+- ~~**Kezeli az értékesítési folyamatot**~~ – *a Sales/Leads modul a G0-ban kikerült, lásd [Állapot a G0 után](#jelenlegi-állapot).*
+- **Kampányokat tervez és követ** – kampányok a brieftől a jóváhagyásig; a publikálás a Social Hubban történik.
 - **Tanul és fejlődik** – AI memória rögzíti a jóváhagyott és elutasított tartalmakat, hogy a következő generálás pontosabb legyen.
 
 A platform **kétszintű hozzáférési modellt** alkalmaz: a **super admin** (ügynökség) több ügyfél workspace-t kezel, míg a **normál felhasználók** (ügyfelek) csak saját adataikhoz férnek hozzá.
@@ -91,16 +93,20 @@ A platform **kétszintű hozzáférési modellt** alkalmaz: a **super admin** (�
 
 ### Előfizetési csomagok
 
-| Csomag | Ár | AI generálás/hó | Funkciók |
+Az árak és a havi AI-keretek a kódban: `server/stripe/products.ts` (ár), `server/authDb.ts` → `AI_PLAN_LIMITS` (keret funkciónként).
+
+| Csomag | Havi ár | Éves ár | Fő keretek havonta |
 |---|---|---|---|
-| **Free** | 0 Ft | 3 | Alap stratégia, 1 profil, korlátozott tartalom |
-| **Starter** | ~9 990 Ft/hó | 20 | Teljes stratégia, kampányok, lead kezelés |
-| **Pro** | ~24 990 Ft/hó | Korlátlan | Minden funkció, analytics, AI memória |
-| **Agency** | ~59 990 Ft/hó | Korlátlan | Multi-workspace, white-label előkészítés, csapatjogosultságok |
+| **Free** | 0 Ft | – | 1 stratégia, 5 poszt, 1 SEO-audit, kép és videó nélkül |
+| **Starter** | 9 900 Ft | 99 000 Ft | 5 stratégia, 50 poszt, 3 SEO-audit, 5 kép |
+| **Pro** | 24 900 Ft | 249 000 Ft | 20 stratégia, 300 poszt, 10 SEO-audit, 30 kép, 5 videó |
+| **Agency** | 49 900 Ft | 499 000 Ft | 60 stratégia, 1000 poszt, 30 SEO-audit, 100 kép, 15 videó |
+
+Nyilvános önkiszolgáló regisztráció a terv szerint csak a G3 kapuja után indul.
 
 ### Bevételi modell
 
-A platform SaaS előfizetéses modellben működik. A jövőbeni fejlesztési irány magában foglalja a Stripe alapú önkiszolgáló előfizetés-kezelést, usage-based billing lehetőségét (AI generálások száma alapján), valamint ügynökségi viszonteladói programot.
+A platform SaaS előfizetéses modellben működik, Stripe-alapú önkiszolgáló előfizetéssel (havi vagy éves). Saját partnereknek a havi riport és a stratégia a retainer része; a termék- és értékesítési irány a [`GROWTH_ENGINE_TERV.md`](docs/termekcsalad/GROWTH_ENGINE_TERV.md) „Termék és értékesítés” szakaszában van.
 
 ---
 
@@ -124,7 +130,7 @@ A platform SaaS előfizetéses modellben működik. A jövőbeni fejlesztési ir
 
 | Technológia | Verzió | Szerepe |
 |---|---|---|
-| Node.js | 22 | Runtime |
+| Node.js | 24 | Runtime |
 | Express | 4 | HTTP szerver |
 | tRPC | 11 | Type-safe RPC réteg |
 | Drizzle ORM | 0.44 | Adatbázis ORM |
@@ -132,6 +138,7 @@ A platform SaaS előfizetéses modellben működik. A jövőbeni fejlesztési ir
 | bcrypt | latest | Jelszó hash-elés |
 | jose | 6.1 | JWT token kezelés |
 | Resend | latest | Tranzakcionális email küldés |
+| Anthropic SDK | 0.131 | Claude LLM-hívások (`invokeLLM`) |
 | Superjson | 1.13 | Szerializáció (Date, Map, Set támogatás) |
 
 ### Infrastruktúra
@@ -163,17 +170,17 @@ A platform SaaS előfizetéses modellben működik. A jövőbeni fejlesztési ir
 │                    EXPRESS SERVER                            │
 │  ┌─────────────────────────────────────────────────────┐   │
 │  │                  tRPC Router                         │   │
-│  │  appAuth │ profiles │ leads │ content │ strategies  │   │
-│  │  outbound │ inbound │ campaigns │ intelligence │ ai  │   │
+│  │  appAuth │ profiles │ content │ strategies │ reports │   │
+│  │  campaigns │ intelligence │ socialHub │ seo │ ai    │   │
 │  └─────────────────────────────────────────────────────┘   │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
-│  │  Drizzle ORM │  │  LLM Helper  │  │  S3 Storage  │     │
+│  │  Drizzle ORM │  │  invokeLLM   │  │ Blob Storage │     │
 │  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘     │
 └─────────┼─────────────────┼─────────────────┼─────────────┘
           │                 │                 │
     ┌─────▼──────┐   ┌──────▼──────┐   ┌─────▼──────┐
-    │  TiDB/MySQL│   │ Claude /    │   │ Vercel Blob│
-    │  Database  │   │ OpenAI      │   │            │
+    │  TiDB/MySQL│   │ Claude      │   │ Vercel Blob│
+    │  Database  │   │ (OpenAI)    │   │            │
     └────────────┘   └─────────────┘   └────────────┘
 ```
 
@@ -189,7 +196,7 @@ A platform SaaS előfizetéses modellben működik. A jövőbeni fejlesztési ir
 
 ## Adatbázis séma
 
-A projekt **30 adatbázis táblát** tartalmaz, amelyek az alábbi logikai csoportokba rendezhetők:
+A séma (`drizzle/schema.ts`) **52 táblát** tartalmaz; a migrációk a `drizzle/` alatt vannak, és indításkor a `scripts/migrate-db.mjs` futtatja őket idempotensen. A fontosabb csoportok:
 
 ### Felhasználók és autentikáció
 
@@ -207,7 +214,7 @@ A projekt **30 adatbázis táblát** tartalmaz, amelyek az alábbi logikai csopo
 | `company_intelligence` | AI-generált cég elemzés (brand DNA, offer map, audience map) |
 | `competitor_profiles` | Versenytárs profilok |
 | `target_personas` | Célcsoport személyek |
-| `uploaded_brand_assets` | S3-ra feltöltött brand dokumentumok |
+| `uploaded_brand_assets` | Feltöltött brand-dokumentumok (Vercel Blob) |
 
 ### Onboarding
 
@@ -231,11 +238,11 @@ A projekt **30 adatbázis táblát** tartalmaz, amelyek az alábbi logikai csopo
 
 ### Értékesítés
 
-> A Sales/Leads modul a felületről kikerült; ezek a táblák egy későbbi, jóváhagyott migrációval törlődnek.
+> A Sales/Leads modul a felületről kikerült. A `leads` tábla a hírlevél-feliratkozók miatt megmarad, a többi egy későbbi, jóváhagyott migrációval törlődik.
 
 | Tábla | Leírás |
 |---|---|
-| `leads` | Lead nyilvántartás (cég, kontakt, státusz, forrás) |
+| `leads` | Régen lead-nyilvántartás, ma a hírlevél-feliratkozók |
 | `outbound_emails` | Kimenő email kampányok |
 | `inbound_emails` | Bejövő email válaszok |
 | `email_integrations` | Email fiók integrációk |
@@ -249,8 +256,41 @@ A projekt **30 adatbázis táblát** tartalmaz, amelyek az alábbi logikai csopo
 | `ai_usage` | AI generálás számláló (havi limit követés) |
 | `recommendations` | AI-alapú javaslatok |
 | `audit_logs` | Rendszer audit napló |
-| `social_tokens` | Social media OAuth tokenek |
-| `publishing_logs` | Publikálási napló |
+| `content_ideas` | Tartalomötletek |
+| `assistant_threads`, `assistant_messages` | Copilot-asszisztens beszélgetések |
+
+### Riportok
+
+| Tábla | Leírás |
+|---|---|
+| `profile_brands` | A profilon belüli márkák (alárkák külön riporttal) |
+| `data_connections` | GA4-, Search Console-, Google Ads- és Meta Ads-kapcsolatok (titkosított tokenekkel) |
+| `report_metrics` | Napi metrikák platformonként |
+| `reports` | Elkészült riportok (pillanatkép, AI-összefoglaló, kísérőlevél) |
+| `report_schedules` | Profilonkénti havi ütemezés (`active = false` kihagyja a havi vázlatból) |
+
+### Social Hub
+
+| Tábla | Leírás |
+|---|---|
+| `social_hub_connection`, `social_hub_webhook_secret` | Kapcsolat és webhook-titok (titkosítva) |
+| `social_hub_send_attempts`, `social_hub_post_deliveries` | Küldési napló, idempotens kísérletek |
+| `social_hub_webhook_events`, `social_hub_post_states`, `social_hub_memory_marks` | Webhook-események, posztállapot, AI-memória jelölések |
+| `social_hub_brand_profiles` | Márkaprofil-szinkron állapota |
+
+### Kivezetés alatt (régi közösségi publikálás)
+
+| Tábla | Leírás |
+|---|---|
+| `social_connections`, `social_tokens`, `scheduled_posts`, `publishing_logs`, `social_profile_cache` | Régi OAuth-kapcsolatok, időzítő és napló; törlésük a G2 utolsó tétele |
+
+### Egyéb
+
+| Tábla | Leírás |
+|---|---|
+| `projects` | Projektek (admin) |
+| `seo_audits` | SEO-auditok |
+| `team_invites` | Csapatmeghívók |
 
 ---
 
@@ -287,7 +327,7 @@ Operatív vezérlőpult az aktuális feladatokkal:
 - **Jóváhagyásra vár** – tartalmak és stratégiák, amelyek döntést igényelnek
 - **Heti prioritások** – AI által javasolt legfontosabb teendők
 - **Ütemezett tartalmak** – következő 7 nap publikálási terve
-- **KPI összefoglaló** – lead count, email teljesítmény, tartalom volumen
+- **KPI összefoglaló** – hírlevél-feliratkozók, elkészült tartalmak, kampányok, AI-keret
 - **Aktivitás stream** – legutóbbi műveletek időrendben
 
 ### 5. Company Intelligence (`/intelligence`)
@@ -347,7 +387,7 @@ Kampány tervező és követő modul:
 
 Teljesítmény mérőszámok és AI-alapú értelmezés:
 
-- Lead count, email sent/open/reply arányok, tartalom volumen
+- Tartalom volumen és csatornánkénti teljesítmény
 - AI insight layer: mi teljesít jól/rosszul és miért
 - Konkrét következő lépés javaslatok
 
@@ -375,16 +415,14 @@ Super admin kizárólagos hozzáférés:
 
 ## Autentikáció és jogosultságkezelés
 
-### Kétszintű auth rendszer
+### Bejelentkezés
 
-A platform két párhuzamos autentikációs rendszert támogat:
-
-**1. Saját email+jelszó auth** (elsődleges)
+Egyetlen autentikáció él: saját email+jelszó auth.
 - Regisztráció: email, jelszó (bcrypt hash, 12 round), subscriptionPlan
 - Bejelentkezés: JWT token, `app_token` HttpOnly cookie, 30 napos lejárat
 - Session: `appUserProcedure` middleware ellenőrzi minden védett route-on
 
-**2. Manus OAuth** – *megszűnt (G0: a Manus-maradványok, köztük az OAuth-bridge törölve). Csak az email+jelszó auth él.*
+A régi Manus OAuth-bridge a G0-ban törlődött. A Social Hubbal közös bejelentkezés a G3-ban jön.
 
 ### Role-based access control
 
@@ -414,26 +452,13 @@ appUserProcedure.query(({ ctx }) => {
 
 ### AI használat limitek
 
-```typescript
-export const AI_PLAN_LIMITS: Record<string, number> = {
-  free: 3,       // 3 AI generálás/hó
-  starter: 20,   // 20 AI generálás/hó
-  pro: -1,       // korlátlan (-1 = unlimited)
-  agency: -1,    // korlátlan
-};
-```
+A keret funkciónként havi darabszám (`server/authDb.ts` → `AI_PLAN_LIMITS`): stratégia, tartalomterv, poszt, kampány, cégintelligencia, napi feladatok, SEO-audit, kép, videó és egyéb. A csomagonkénti fő számok az [Előfizetési csomagok](#előfizetési-csomagok) táblában vannak.
 
 ### Limit ellenőrzés folyamata
 
-1. AI generálás előtt: `checkAiUsageLimit(userId, subscriptionPlan)` → ha limit elérve: `TRPCError FORBIDDEN`
-2. Sikeres generálás után: `recordAiUsage(userId)` → `ai_usage` táblába ír
-3. Frontend: profil dropdownban csomag badge + progress bar + "Csomag frissítése" CTA ha limit = 0
-
-### Érintett AI procedure-ök
-
-- `intelligence.generate` – Company Intelligence generálás
-- `strategy.generate` – Marketing stratégia generálás
-- `ai.generatePostContent` – Tartalom generálás (poszt, email, blog)
+1. AI generálás előtt a szerver ellenőrzi a felhasználó csomagjának keretét az adott funkcióra; ha elfogyott, emberi nyelvű hibát ad.
+2. Sikeres generálás után a használat az `ai_usage` táblába kerül.
+3. A felület a profil menüben mutatja a csomagot és a maradék keretet, „Csomag frissítése” lehetőséggel.
 
 ---
 
@@ -441,24 +466,24 @@ export const AI_PLAN_LIMITS: Record<string, number> = {
 
 ### Router struktúra
 
+A fő router a `server/routers.ts`; a nagyobb modulok a `server/routers/` alatt vannak.
+
 ```
 server/routers.ts (fő router)
-├── system          – Owner értesítések
-├── appAuth         – Regisztráció, login, logout, me, jelszó reset
-├── profiles        – Ügyfél workspace CRUD
-├── leads           – Lead kezelés
-├── outbound        – Kimenő emailek
-├── inbound         – Bejövő emailek
-├── content         – Tartalom posztok
-├── strategies      – Stratégiák és verziók
-├── intelligence    – Company Intelligence (AI)
-├── onboarding      – Onboarding wizard
-├── campaigns       – Kampányok
-├── analytics       – Analytics snapshots
-├── ai              – AI tartalom generálás
-├── aiUsage         – AI használat státusz
-├── emailIntegration – Email integrációk
-└── admin           – Super admin műveletek
+├── system, appAuth          – rendszer, regisztráció, belépés, jelszó-visszaállítás
+├── profiles, brands         – ügyfélprofilok és márkáik
+├── onboarding, intelligence – onboarding wizard, cégintelligencia (AI)
+├── strategies, strategyVersions, dailyTasks – stratégia, verziók, napi feladatok
+├── content, calendar, ideas, aiWrite, ai – tartalom, naptár, ötletek, AI-írás
+├── campaigns                – kampányok
+├── reports                  – riportok, adatkapcsolatok, export
+├── socialHub                – Social Hub-kapcsolat, küldés, márkaprofil-szinkron
+├── social                   – régi közösségi kapcsolatok (kivezetés alatt)
+├── seo, assistant, recommendations, aiMemory – SEO-audit, Copilot, javaslatok, AI-memória
+├── notifications, auditLog, team, projects – értesítések, napló, csapat, projektek
+├── aiUsage, stripe          – AI-keret, előfizetés
+├── newsletter, heygen       – kapcsoló mögött (alapból ki)
+└── leads, emailIntegration, apiConfig – régi modulok maradványai
 ```
 
 ### Fontosabb procedure-ök
@@ -483,8 +508,8 @@ server/routers.ts (fő router)
 
 ### Előfeltételek
 
-- Node.js 22+
-- pnpm 9+
+- Node.js 24
+- pnpm 10 (`corepack enable`)
 - MySQL 8+ vagy TiDB Cloud hozzáférés
 
 ### Telepítés
@@ -495,14 +520,13 @@ git clone https://github.com/attilagyorfi/growth_engine.git
 cd growth_engine
 
 # Függőségek telepítése
-pnpm install
+pnpm install --frozen-lockfile
 
-# Környezeti változók beállítása
-cp .env.example .env
-# Szerkeszd a .env fájlt (lásd: Környezeti változók szekció)
+# Környezeti változók: hozz létre egy .env fájlt
+# (lásd: Környezeti változók szekció; .env.example nincs)
 
-# Adatbázis séma létrehozása
-pnpm db:push
+# Adatbázis séma létrehozása (idempotens, a meglévő migrációkból)
+pnpm db:sync
 
 # Fejlesztői szerver indítása
 pnpm dev
@@ -514,7 +538,7 @@ A fejlesztői szerver elindul a `http://localhost:3000` címen.
 
 A projekt a **Build Loop** elvét követi – négy érintési pont:
 
-1. **Séma** – `drizzle/schema.ts` módosítása, majd `pnpm db:push`
+1. **Séma** – `drizzle/schema.ts` módosítása, és hozzá migráció a `drizzle/` alá (`drizzle-kit generate`). Élesben a `prestart` futtatja; sémaváltozás csak jóváhagyott PR-ral mehet
 2. **DB helper** – `server/db.ts` vagy `server/authDb.ts` bővítése (nyers Drizzle lekérdezések)
 3. **Router** – `server/routers.ts` vagy `server/routers/` alatti fájlokban procedure hozzáadása
 4. **UI** – `client/src/pages/` alatti oldal frissítése tRPC hook-okkal
@@ -537,20 +561,26 @@ growth_engine/
 ├── drizzle/
 │   ├── schema.ts           ← Adatbázis táblák és típusok
 │   ├── relations.ts        ← Tábla kapcsolatok
-│   └── migrations/         ← Generált migrációk
+│   └── 00NN_*.sql          ← Migrációk (a scripts/migrate-db.mjs futtatja)
 ├── server/
-│   ├── _core/              ← Framework infrastruktúra (OAuth, context, LLM, S3)
+│   ├── _core/              ← Infrastruktúra (Express-indítás, context, LLM, titkosítás, rate limit)
 │   ├── routers/            ← Feature-specifikus routerek
 │   ├── routers.ts          ← Fő tRPC router
+│   ├── reports/            ← Riport-adatforrások, szinkron, Word/PDF-export
+│   ├── socialHub/          ← Social Hub-kliens, webhook, márkaszinkron
+│   ├── ai/                 ← Riport-összefoglaló és egyéb AI-logika
+│   ├── stripe/             ← Előfizetés
 │   ├── db.ts               ← Általános DB helper-ek
 │   ├── authDb.ts           ← Auth + AI usage DB helper-ek
 │   ├── emailSender.ts      ← Resend API email küldő
-│   ├── storage.ts          ← S3 file storage helper-ek
-│   └── index.ts            ← Express szerver belépési pont
-├── shared/
-│   ├── const.ts            ← Megosztott konstansok
-│   └── types.ts            ← Megosztott TypeScript típusok
-├── todo.md                 ← Sprint alapú fejlesztési napló
+│   ├── storage.ts          ← Vercel Blob fájltárolás
+│   ├── reportSyncScheduler.ts, monthlyReportScheduler.ts ← riport-háttérfeladatok
+│   └── *.test.ts           ← Vitest-tesztek
+├── docs/
+│   ├── termekcsalad/       ← Fázisterv (GROWTH_ENGINE_TERV.md) és a Social Hub terve
+│   ├── BACKLOG.md          ← Az éjszakai fejlesztés feladatlistája
+│   └── archive/todo.md     ← Régi, sprint alapú fejlesztési napló (archív)
+├── scripts/                ← Migráció, build-segédek
 ├── ideas.md                ← Ötletek és jövőbeni funkciók
 └── vitest.config.ts        ← Teszt konfiguráció
 ```
@@ -585,10 +615,11 @@ growth_engine/
 | `SOCIAL_HUB_API_URL`, `SOCIAL_HUB_API_KEY` | Social Hub `/api/v1` alap-URL-je (pl. `https://…/api/v1`) és szervezeti API-kulcsa (Bearer). A riport-szinkron közösségi (FB/IG/LinkedIn) metrikái ezzel jönnek; bármelyik hiányában a közösségi csatorna kimarad, és a Riportok oldal ezt jelzi | ⬜ |
 | `SCHEDULER_ENABLED` | Időzítő; productionben alapból be, `false` kikapcsolja | ⬜ |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URL` | Google OAuth webes kliens a GA4 és a Search Console riportadatához (csak olvasó scope-ok). A redirect URL: `<APP_URL>/api/oauth/google/callback`. Bármelyik hiányában a csatlakozás gomb le van tiltva (fail-closed). Beállítás: DEVELOPER_HANDBOOK → „Google-adatforrások (GA4 + Search Console)” | ⬜ |
-| `LIVE_METRIC_PLATFORMS` | Élő riportadat platformonként, vesszővel: `ga4`, `search_console`. Alapból üres → minden platform mintaadat. A `google_ads` / `meta_ads` még nem élesíthető (figyelmeztetéssel kimarad, mintaadat marad) | ⬜ |
+| `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | Google Ads API (a Google OAuth-tal együtt); a token hiányában a Google Ads csatlakozás le van tiltva | ⬜ |
+| `LIVE_METRIC_PLATFORMS` | Élő riportadat platformonként, vesszővel: `ga4`, `search_console`, `google_ads`. Alapból üres → minden platform mintaadat. A `meta_ads` még nem élesíthető (figyelmeztetéssel kimarad, mintaadat marad) | ⬜ |
 | `REPORT_SYNC_SCHEDULER_ENABLED` | Napi riport-adatszinkron (hajnalban, Europe/Budapest, az előző 3 napra); productionben alapból be, `false` kikapcsolja | ⬜ |
 | `MONTHLY_REPORT_SCHEDULER_ENABLED` | Havi riport-vázlatok kísérőlevél-piszkozattal a hónap első munkanapján (Europe/Budapest, 06:00-tól, az előző hónapra); alapból ki, `true` kapcsolja be | ⬜ |
-| `SOCIAL_META_TIKTOK_ENABLED`, `HEYGEN_VIDEO_ENABLED`, `NEWSLETTER_ENABLED` | Funkciókapcsolók, alapból ki (lásd [Állapot a G0 után](#állapot-a-g0-után)) | ⬜ |
+| `SOCIAL_META_TIKTOK_ENABLED`, `HEYGEN_VIDEO_ENABLED`, `NEWSLETTER_ENABLED` | Funkciókapcsolók, alapból ki (lásd [Állapot a G0 után](#jelenlegi-állapot)) | ⬜ |
 | `PAGESPEED_API_KEY`, `SENTRY_DSN`, `HEYGEN_API_KEY` | Opcionális szolgáltatások | ⬜ |
 
 > **Fontos:** Soha ne commitolj `.env` fájlt a repóba. A `.gitignore` már tartalmazza.
@@ -598,25 +629,12 @@ growth_engine/
 ## Tesztelés
 
 ```bash
-# Összes teszt futtatása
-pnpm test
-
-# Teszt fájlok helye
-server/auth.logout.test.ts        ← Auth logout teszt
-server/auth.oauth-bridge.test.ts  ← OAuth bridge tesztek
-server/ai.usage.test.ts           ← AI usage limit tesztek
+pnpm check   # TypeScript típusellenőrzés
+pnpm test    # Vitest, server/*.test.ts
+pnpm build   # production build
 ```
 
-### Teszt lefedettség
-
-| Modul | Tesztek | Státusz |
-|---|---|---|
-| Auth logout | 1 | ✅ |
-| OAuth bridge | 3 | ✅ |
-| AI usage limits | 7 | ✅ |
-| **Összesen** | **11** | **✅ mind átment** |
-
-A tesztek Vitest-tel futnak, TypeScript natív támogatással. Új feature-höz kötelező tesztet írni a `server/*.test.ts` mintát követve.
+A tesztek a `server/*.test.ts` fájlokban vannak (kb. 60 fájl), valós DB, LLM vagy külső fiók nélkül, mockolt függőségekkel. A CI (`.github/workflows/ci.yml`, „tsc + tesztek + build”) minden PR-on mindhármat lefuttatja. Új funkcióhoz kötelező tesztet írni.
 
 ---
 
@@ -646,37 +664,16 @@ A build kimenet a `dist/` mappában:
 
 ## Roadmap
 
-> **Régi, Sprint 11-es roadmap, csak történeti célból.** Azóta elkészült többek között a Stripe-előfizetés, az auth rate limiting és a LinkedIn-közzététel. Az aktuális fázisterv (G0–G3): [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`](docs/termekcsalad/GROWTH_ENGINE_TERV.md).
+Az aktuális fázisterv és a kapuk: [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`](docs/termekcsalad/GROWTH_ENGINE_TERV.md). Röviden:
 
-### Sprint 12 – Stripe integráció (következő)
-- [ ] Stripe Checkout önkiszolgáló előfizetés-kezelés
-- [ ] Free → Starter/Pro upgrade flow
-- [ ] Webhook: előfizetés aktiválás/lemondás kezelés
-- [ ] Számlázási portal
+| Fázis | Mi | Állapot |
+|---|---|---|
+| **G0** · Takarítás és határ | Manus-maradványok, Sales/Leads kivezetése, kapcsolók, Anthropic | Kész |
+| **G1** · Valós adat és havi riport | GA4, Search Console, Google Ads, Social Hub-metrikák, napi szinkron, márkák, Word/PDF | Kész, a Meta Ads-adapter még hátravan |
+| **G2** · Integráció és kivezetés | Küldés a Social Hubba, webhook, márkaprofil-szinkron | Kész, a régi publikáló kód törlése vár |
+| **G3** · Zárt kör | Havi riport-ütemezés, teljesítmény-visszacsatolás, stratégiai feladatok a publikálásból, közös bejelentkezés | Folyamatban |
 
-### Sprint 13 – Rate limiting és biztonság
-- [ ] Auth rate limiting (register/login/forgot-password: 5 kísérlet/perc)
-- [ ] Brute-force védelem + audit log
-- [ ] CSRF védelem
-- [ ] Input sanitization audit
-
-### Sprint 14 – Valódi integrációk
-- [ ] LinkedIn OAuth + publishing API
-- [ ] Meta/Facebook/Instagram integráció
-- [ ] Gmail/Outlook API monitoring
-- [ ] Google Business Profile
-
-### Sprint 15 – Analytics Feedback Loop
-- [ ] Post performance rögzítés
-- [ ] Email open/click tracking
-- [ ] AI Memory aktiválás (jóváhagyott/elutasított minták)
-- [ ] Recommendation engine
-
-### Sprint 16 – Agency Readiness
-- [ ] Client switcher top barba (kereshető, legutóbbi kliensek)
-- [ ] Team permissions bővítése
-- [ ] White-label előkészítés
-- [ ] Export funkciók (PDF stratégia, CSV leads)
+A konkrét, sorba rendezett feladatok: [`docs/BACKLOG.md`](docs/BACKLOG.md).
 
 ---
 
@@ -685,13 +682,13 @@ A build kimenet a `dist/` mappában:
 | Szerepkör | Feladatkör |
 |---|---|
 | **Product Owner** | Attila Györfi – üzleti követelmények, prioritizálás, sprint tervezés |
-| **AI Development** | Korábban Manus AI, ma Claude Code – szoftverfejlesztés (frontend, backend, DB, tesztek) |
-| **Design** | Korábban Manus AI – UI/UX tervezés, komponens könyvtár, animációk |
-| **DevOps** | Railway (hosting, deploy) + TiDB Cloud (adatbázis); korábban Manus Platform |
+| **AI Development** | Claude Code – szoftverfejlesztés (frontend, backend, DB, tesztek), éjszakai fejlesztés a `docs/BACKLOG.md` alapján |
+| **Design** | Quiet Authority design-rendszer (`client/src/index.css` tokenek) |
+| **DevOps** | Railway (hosting, deploy) + TiDB Cloud (adatbázis) |
 
 ### Fejlesztési napló
 
-A teljes fejlesztési történet és sprint összefoglalók a `todo.md` fájlban találhatók. A projekt 11 sprinten keresztül fejlődött az MVP 1.0-tól a jelenlegi Sprint 11-es állapotig.
+A régi, sprint alapú fejlesztési napló (MVP 1.0 – Sprint 54) archiválva: [`docs/archive/todo.md`](docs/archive/todo.md). A G0 óta a haladást a [`GROWTH_ENGINE_TERV.md`](docs/termekcsalad/GROWTH_ENGINE_TERV.md) tételei és a PR-ok rögzítik.
 
 ---
 
@@ -701,4 +698,4 @@ MIT License – részletekért lásd a `LICENSE` fájlt.
 
 ---
 
-*Utoljára frissítve: 2026. november 9. (G0 lezárása; az „Állapot a G0 után” szakasz friss, a többi fejezet részben a Sprint 11-es állapotot írja le)*
+*Utoljára frissítve: 2026. december 18. (a régi, Manus-korszakos fejezetek a valós állapotra igazítva)*

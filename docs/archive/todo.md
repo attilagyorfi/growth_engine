@@ -1,3 +1,5 @@
+> **Archív.** Ez a régi, sprint alapú fejlesztési napló (MVP 1.0 – Sprint 54, majd G0–G1 eleje). Már nem frissül. Az aktuális fázisterv: [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`](../termekcsalad/GROWTH_ENGINE_TERV.md), a nyitott feladatok: [`docs/BACKLOG.md`](../BACKLOG.md).
+
 # G2A Growth Engine – MVP 2.0 TODO
 
 ## Fázis 1 – Onboarding + Company Intelligence
