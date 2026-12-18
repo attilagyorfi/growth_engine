@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
-    "db:sync": "node scripts/migrate-db.mjs"
+    "db:sync": "node scripts/migrate-db.mjs",
+    "report:sources": "tsx scripts/report-sources.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

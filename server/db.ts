@@ -1370,6 +1370,20 @@ export async function countProfilePostsInPeriod(profileId: string, from: string,
   return rows.length;
 }
 
+/**
+ * Platformonként az utolsó adatnap (YYYY-MM-DD) a profil report_metrics soraiban.
+ * Csak olvas; a riportforrás-ellenőrző (scripts/report-sources.ts) használja.
+ */
+export async function lastMetricDayByPlatform(profileId: string): Promise<Record<string, string | null>> {
+  const db = await getDb();
+  if (!db) throw new Error("Adatbázis nem elérhető");
+  const rows = await db.select({
+    platform: reportMetrics.platform,
+    lastDay: sql<string | null>`DATE_FORMAT(MAX(${reportMetrics.date}), '%Y-%m-%d')`,
+  }).from(reportMetrics).where(eq(reportMetrics.profileId, profileId)).groupBy(reportMetrics.platform);
+  return Object.fromEntries(rows.map((r) => [r.platform, r.lastDay ?? null]));
+}
+
 // ─── Reports ────────────────────────────────────────────────────────────
 
 export async function createReport(input: Omit<InsertReport, "id"> & { id?: string }) {
