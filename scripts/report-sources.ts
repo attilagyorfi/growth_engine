@@ -10,8 +10,8 @@
  *
  * Titkot, tokent és fiókazonosítót nem ír ki.
  */
-import { getAllProfiles, getDbPool, lastMetricDayByPlatform, listDataConnections } from "../server/db";
-import { LIVE_METRIC_PLATFORMS } from "../server/reports/connectors";
+import { getAllProfiles, getDbPool, lastMetricDayByPlatform, listDataConnections, listProfileBrands } from "../server/db";
+import { LIVE_METRIC_PLATFORMS, getMetricsSource, isDemoData } from "../server/reports/connectors";
 import { isGoogleOAuthConfigured } from "../server/reports/google/oauth";
 import { isGoogleAdsConfigured } from "../server/reports/google/ads";
 import { resolveSocialHubConfig } from "../server/socialHub/config";
@@ -32,22 +32,28 @@ async function main() {
       googleOAuthConfigured: isGoogleOAuthConfigured(),
       googleAdsConfigured: isGoogleAdsConfigured(),
       socialHub: social.status,
+      demo: isDemoData(),
     };
     const profiles = (await getAllProfiles()).filter((p) => args.has("--all") || p.active);
     const reports = [];
     for (const p of profiles) {
-      const [connections, lastDataDay] = await Promise.all([listDataConnections(p.id), lastMetricDayByPlatform(p.id)]);
+      const [connections, lastDataDay, brands] = await Promise.all([
+        listDataConnections(p.id), lastMetricDayByPlatform(p.id), listProfileBrands(p.id),
+      ]);
       reports.push(evaluateProfileSources({
         id: p.id,
         name: p.name,
         externalRef: p.externalRef,
+        brandSocialRefs: brands.map((b) => b.socialHubExternalRef),
         connections: connections.map((c) => ({
           platform: c.platform, connected: c.connected, externalAccountId: c.externalAccountId, lastSyncError: c.lastSyncError,
         })),
         lastDataDay,
       }, env));
     }
-    console.log(args.has("--json") ? JSON.stringify(reports, null, 2) : formatSourceReport(reports, env));
+    console.log(args.has("--json")
+      ? JSON.stringify({ metricsSource: getMetricsSource(), demo: env.demo, profiles: reports }, null, 2)
+      : formatSourceReport(reports, env));
   } finally {
     await pool.end();
   }

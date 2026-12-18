@@ -9,6 +9,7 @@ const env = (over: Partial<SourceEnv> = {}): SourceEnv => ({
   googleOAuthConfigured: true,
   googleAdsConfigured: true,
   socialHub: "ok",
+  demo: false,
   ...over,
 });
 
@@ -58,6 +59,19 @@ describe("evaluateProfileSources", () => {
     expect(stateOf(r, "ga4")).toMatchObject({ state: "live_error", detail: expect.stringContaining("megszűnt") });
   });
 
+  it("visszavont Google-hozzáférés: a tárolt hibát mutatja", () => {
+    const r = evaluateProfileSources({ id: "p1", name: "X", connections: [conn("ga4", { connected: false, lastSyncError: "A Google-hozzáférés megszűnt. Csatlakoztasd újra a forrást." })] }, env());
+    expect(stateOf(r, "ga4")).toMatchObject({ state: "not_connected", detail: expect.stringContaining("Csatlakoztasd újra") });
+  });
+
+  it("Social Hub: csak márkán párosítva élő; szóközös azonosító nem párosítás", () => {
+    const base = { id: "p1", name: "X", connections: [] };
+    expect(stateOf(evaluateProfileSources({ ...base, externalRef: null, brandSocialRefs: ["marka-a", null] }, env()), "social"))
+      .toMatchObject({ state: "live", detail: expect.stringContaining("Csak márkán párosítva (1 márka)") });
+    expect(stateOf(evaluateProfileSources({ ...base, externalRef: "  ", brandSocialRefs: [" "] }, env()), "social").state).toBe("not_connected");
+    expect(stateOf(evaluateProfileSources({ ...base, externalRef: "x" }, env()), "social").detail).toContain("nem ellenőrzi");
+  });
+
   it("Social Hub: nincs beállítva, hibás, nincs párosítva", () => {
     const base = { id: "p1", name: "X", connections: [] };
     expect(stateOf(evaluateProfileSources({ ...base, externalRef: "x" }, env({ socialHub: "not_configured" })), "social").state).toBe("not_configured");
@@ -76,6 +90,16 @@ describe("formatSourceReport", () => {
     expect(text).toMatch(/\[x\] GA4\s+élő/);
     expect(text).toMatch(/\[ \] Search Console\s+mintaadat/);
     expect(text).not.toContain("properties/123456");
+  });
+
+  it("a fejléc kimondja, ha a riport DEMO-jelölést kap, akkor is, ha minden forrás élő", () => {
+    const e = env({ demo: true });
+    const r = evaluateProfileSources({ id: "p1", name: "X", externalRef: "x", connections: [conn("ga4"), conn("search_console"), conn("google_ads")] }, e);
+    expect(r.liveCount).toBe(4);
+    const text = formatSourceReport([r], e);
+    expect(text).toContain("A riport DEMO-jelölést kap: IGEN");
+    expect(text).toContain("Meta Ads");
+    expect(formatSourceReport([r], env())).toContain("A riport DEMO-jelölést kap: nem.");
   });
 
   it("üres lista és mintaadat-mód", () => {

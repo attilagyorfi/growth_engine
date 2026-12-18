@@ -58,12 +58,20 @@ export type SourceEnv = {
   googleOAuthConfigured: boolean;
   googleAdsConfigured: boolean;
   socialHub: "ok" | "not_configured" | "error";
+  /**
+   * A riport egészének jelölése: a riport, az export, a havi vázlat és a csatorna- és
+   * konverziónézet NEM forrásonként, hanem globálisan dönt (`isDemoData()`): amíg
+   * bármely kapcsolat-platform (a Meta Ads is) mintaadat, a riport DEMO-jelölést kap.
+   */
+  demo: boolean;
 };
 
 export type ProfileSourceInput = {
   id: string;
   name: string;
   externalRef?: string | null;
+  /** A profil márkáinak Social Hub-azonosítói (a szinkron ezekre márkánként is húz közösségi adatot). */
+  brandSocialRefs?: Array<string | null | undefined>;
   connections: ConnectionInfo[];
   /** Platformonként az utolsó adatnap (YYYY-MM-DD) a report_metrics-ben; a közösségi platformok külön kulccsal (facebook, instagram, linkedin). */
   lastDataDay?: Partial<Record<string, string | null>>;
@@ -106,9 +114,10 @@ function googleStatus(platform: Exclude<SourceKey, "social">, input: ProfileSour
     };
   }
   if (!syncable.length) {
-    return conns.length
-      ? { source: platform, state: "pending", detail: "A Google-csatlakozás megvan, de nincs kiválasztva fiók." }
-      : { source: platform, state: "not_connected", detail: "A profilnak nincs ilyen kapcsolata." };
+    if (conns.length) return { source: platform, state: "pending", detail: "A Google-csatlakozás megvan, de nincs kiválasztva fiók." };
+    // Visszavont hozzáférésnél a szinkron connected=false-ra állítja, és a hibát eltárolja.
+    const revoked = input.connections.find((c) => c.platform === platform && !c.connected && c.lastSyncError);
+    return { source: platform, state: "not_connected", detail: revoked ? `Bontott kapcsolat: ${revoked.lastSyncError}` : "A profilnak nincs ilyen kapcsolata." };
   }
   const failing = syncable.filter((c) => c.lastSyncError);
   if (failing.length) {
@@ -124,10 +133,15 @@ function socialStatus(input: ProfileSourceInput, env: SourceEnv): Omit<SourceSta
   if (env.socialHub === "not_configured") {
     return { source: "social", state: "not_configured", detail: "Nincs Social Hub-kapcsolat a Beállításokban." };
   }
-  if (!input.externalRef) {
-    return { source: "social", state: "not_connected", detail: "A profil nincs párosítva (external_ref)." };
+  const note = "A párosítást a Social Hubban nem ellenőrzi; nézd az utolsó adatnapot.";
+  const brandRefs = (input.brandSocialRefs ?? []).filter((r) => r?.trim()).length;
+  // A szinkron a szóközös azonosítót hiányzónak veszi (trim).
+  if (!input.externalRef?.trim()) {
+    return brandRefs
+      ? { source: "social", state: "live", detail: `Csak márkán párosítva (${brandRefs} márka). ${note}` }
+      : { source: "social", state: "not_connected", detail: "A profil és a márkái nincsenek párosítva (external_ref)." };
   }
-  return { source: "social", state: "live", detail: "" };
+  return { source: "social", state: "live", detail: note };
 }
 
 export function evaluateProfileSources(input: ProfileSourceInput, env: SourceEnv): ProfileSourceReport {
@@ -150,6 +164,9 @@ export function formatSourceReport(reports: ProfileSourceReport[], env: SourceEn
   const liveList = SOURCE_KEYS.filter((k) => k !== "social" && env.live.has(k)).map((k) => SOURCE_LABEL[k]);
   lines.push("Riportforrások profilonként (csak olvasás)");
   lines.push(`Élőre állítva (LIVE_METRIC_PLATFORMS): ${liveList.length ? liveList.join(", ") : "egyik sem, minden Google-forrás mintaadat"}`);
+  lines.push(env.demo
+    ? "A riport DEMO-jelölést kap: IGEN. Amíg bármely kapcsolat-platform (a Meta Ads is) mintaadat, a riport, az export, a havi vázlat és a csatorna- és konverziónézet mintaadatként jelöl. Az alábbi „élő” forrás adata ettől még valós."
+    : "A riport DEMO-jelölést kap: nem.");
   lines.push(`Google OAuth: ${env.googleOAuthConfigured ? "beállítva" : "hiányzik"} · Google Ads: ${env.googleAdsConfigured ? "beállítva" : "hiányzik"} · Social Hub: ${env.socialHub === "ok" ? "beállítva" : env.socialHub === "error" ? "hibás" : "hiányzik"}`);
   if (!reports.length) {
     lines.push("", "Nincs aktív profil.");
