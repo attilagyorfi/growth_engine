@@ -29,7 +29,7 @@ A G2A Growth Engine egy SaaS platform, amely mesterséges intelligenciával seg�
 
 ## Jelenlegi állapot
 
-> 2026. decemberi állapot, a kódból ellenőrizve (G0 és G1 kész, G2 nagy része kész). A fázisterv: [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`](docs/termekcsalad/GROWTH_ENGINE_TERV.md).
+> 2026. decemberi állapot, a kódból ellenőrizve (G0, G1 és G2 nagy része kész, a G3 elkezdődött). A fázisterv: [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`](docs/termekcsalad/GROWTH_ENGINE_TERV.md).
 
 ### Mi él
 
@@ -73,7 +73,7 @@ A G2A Growth Engine célja, hogy a marketing ügynökségek és vállalkozások 
 - **Automatizálja a stratégiaalkotást** – az ügyfél weboldala és iparági adatai alapján AI generál teljes marketing stratégiát, brand DNA-t, célcsoport térképet és versenytárs elemzést.
 - **Gyorsítja a tartalomgyártást** – AI-alapú szövegírás (social poszt, email, blog, hirdetés) a brand hangja és a tartalmi pillérek alapján.
 - **Havi riportot készít** – GA4-, Search Console-, Google Ads- és Social Hub-adatból, AI vezetői összefoglalóval, Word- és PDF-exporttal.
-- ~~**Kezeli az értékesítési folyamatot**~~ – *a Sales/Leads modul a G0-ban kikerült, lásd [Állapot a G0 után](#jelenlegi-állapot).*
+- ~~**Kezeli az értékesítési folyamatot**~~ – *a Sales/Leads modul a G0-ban kikerült, lásd [Jelenlegi állapot](#jelenlegi-állapot).*
 - **Kampányokat tervez és követ** – kampányok a brieftől a jóváhagyásig; a publikálás a Social Hubban történik.
 - **Tanul és fejlődik** – AI memória rögzíti a jóváhagyott és elutasított tartalmakat, hogy a következő generálás pontosabb legyen.
 
@@ -298,13 +298,13 @@ A séma (`drizzle/schema.ts`) **52 táblát** tartalmaz; a migrációk a `drizzl
 
 ### 1. Publikus Landing Oldal (`/`)
 
-Kétnyelvű (HU/EN) marketing oldal, amely bemutatja a platform funkcióit, árazását és ügyfélvéleményeket. Framer Motion animációkkal, dark/light mode támogatással.
+Magyar nyelvű marketingoldal, csak létező funkciót ígér. Az árazási blokk a pilotig rejtve van (`SHOW_PRICING = false` a `Landing.tsx`-ben).
 
-**Szekciók:** Hero → Statisztikák → Funkciók → Hogyan működik → Árazás → Testimonials → CTA → Footer
+**Szekciók:** Hero → Statisztikák → Funkciók → Tartalomnaptár-képernyő → Hogyan működik → (Árazás, rejtve) → CTA → Footer
 
 ### 2. Regisztráció és Bejelentkezés (`/regisztracio`, `/bejelentkezes`)
 
-Kétlépéses regisztrációs folyamat: csomag választás (Free/Starter/Pro) → fiók létrehozás. Jelszó erősség jelző, bcrypt hash, JWT session cookie.
+Kétlépéses regisztrációs folyamat: csomagválasztás havi vagy éves fizetéssel → fiók létrehozás. Jelszó erősség jelző, bcrypt hash, JWT session cookie.
 
 **Elfelejtett jelszó flow:** `/elfelejtett-jelszo` → Resend API email küldés → `/jelszo-visszaallitas?token=...` → új jelszó beállítás.
 
@@ -320,7 +320,7 @@ Kétlépéses regisztrációs folyamat: csomag választás (Free/Starter/Pro) �
 
 LocalStorage alapú draft mentés, visszatöltés banner, onboarding completion flag perzisztálás.
 
-### 4. Dashboard (`/dashboard`)
+### 4. Irányítópult (`/iranyitopult`)
 
 Operatív vezérlőpult az aktuális feladatokkal:
 
@@ -330,7 +330,7 @@ Operatív vezérlőpult az aktuális feladatokkal:
 - **KPI összefoglaló** – hírlevél-feliratkozók, elkészült tartalmak, kampányok, AI-keret
 - **Aktivitás stream** – legutóbbi műveletek időrendben
 
-### 5. Company Intelligence (`/intelligence`)
+### 5. Cégintelligencia (`/intelligencia`)
 
 AI-generált cég elemzés négy fő blokkal:
 
@@ -351,17 +351,9 @@ Stratégiai vezérlőfelület:
 
 ### 7. Content Studio (`/tartalom-studio`)
 
-Tartalom gyártás és kezelés öt tabban:
+Tartalomgyártás és -kezelés hét fülön: **Javasolt**, **Ötletbank**, **Naptár**, **Gyártósor**, **Piszkozatok**, **Jóváhagyás**, **Publikált**.
 
-| Tab | Tartalom |
-|---|---|
-| **Naptár** | Tartalom naptár nézet |
-| **Vázlatok** | Draft tartalmak szerkesztése |
-| **Jóváhagyás** | Approval workflow |
-| **Publikált** | Közzétett tartalmak archívuma |
-| **Assets** | Brand asset könyvtár |
-
-AI quick generate drawer: stratégia-alapú tartalomjavaslatok, tartalomtípus ajánlók (poszt, email, blog, hirdetés), brand hangra hangolt generálás.
+AI-generálás stratégia és brand hang alapján. A kész tartalom vázlatként a **Social Hubba küldhető** (egy poszt vagy egy teljes hónap); a posztok Social Hub-állapota jelvényként látszik.
 
 ### 8. Sales Ops (`/ertekesites`) – kivezetve
 
@@ -383,7 +375,7 @@ Kampány tervező és követő modul:
 - AI kampány output: headline, messaging angles, platform posztók, email sorozat, landing page outline
 - Kampány asset kezelés
 
-### 10. Analytics (`/analytics`)
+### 10. Analitika (`/analitika`)
 
 Teljesítmény mérőszámok és AI-alapú értelmezés:
 
@@ -393,16 +385,20 @@ Teljesítmény mérőszámok és AI-alapú értelmezés:
 
 ### 11. Settings (`/beallitasok`)
 
-Négy tabos beállítási oldal:
+Fülek: **Fiók**, **Előfizetés**, **Brand Center**, **Integrációk**, **AI Memória**, **Csapat**, **Audit Log**, és rendszergazdának **Admin**.
 
-| Tab | Tartalom |
+| Fül | Tartalom |
 |---|---|
-| **Brand Center** | Logó, színek, betűtípusok, brand guideline |
-| **Integrations** | LinkedIn csatlakoztatás; FB/IG/TikTok-csatlakozás csak `SOCIAL_META_TIKTOK_ENABLED=true` mellett (alapból ki) |
-| **Team** | Csapattagok és jogosultságok |
+| **Brand Center** | Logó, színek, betűtípusok, márkahang (mentéskor szinkron a Social Hubba) |
+| **Integrációk** | Social Hub-kapcsolat és párosítás (rendszergazda), márkák; régi LinkedIn-kapcsolat; FB/IG/TikTok csak `SOCIAL_META_TIKTOK_ENABLED=true` mellett (alapból ki) |
+| **Csapat** | Csapattagok és meghívók |
 | **Audit Log** | Rendszer audit napló |
 
-### 12. Admin Panel (`/admin/users`)
+### 12. Riportok (`/riportok`)
+
+Havi vezetői riport: adatforrások (GA4, Search Console és Google Ads Google-csatlakozással az Adatforrások ablakban, közösségi adat a Social Hubból), szinkron, generálás márkára vagy összesítve, AI vezetői összefoglaló, Word- és PDF-export, csatorna- és konverzió-nézet. Az ütemezett havi vázlatoknál kísérőlevél-piszkozat is van, másolható.
+
+### 13. Admin Panel (`/admin/felhasznalok`, `/projektek`, `/hirlevel`)
 
 Super admin kizárólagos hozzáférés:
 
@@ -496,11 +492,13 @@ server/routers.ts (fő router)
 | `appAuth.resetPassword` | mutation | Token validálás + új jelszó mentés |
 | `appAuth.me` | query | Aktuális felhasználó (subscriptionPlan-nel) |
 | `profiles.upsert` | mutation | Ügyfél profil létrehozás/frissítés |
-| `intelligence.generate` | mutation | AI Company Intelligence generálás |
-| `strategies.generate` | mutation | AI stratégia generálás |
+| `intelligence.generate` | mutation | AI cégintelligencia generálás |
+| `strategyVersions.generate` | mutation | AI stratégia generálás (verzióval) |
 | `ai.generatePostContent` | mutation | AI tartalom generálás |
+| `reports.generate` / `exportDocx` / `exportPdf` | mutation | Riport generálás és export |
+| `socialHub.send` | mutation | Tartalom küldése a Social Hubba vázlatként |
 | `aiUsage.status` | query | Havi AI limit státusz |
-| `admin.getClientsCRM` | query | Super admin CRM lista |
+| `appAuth.adminListUsers` / `adminGetCRMClients` | query | Super admin felhasználó- és CRM-lista |
 
 ---
 
@@ -619,7 +617,7 @@ growth_engine/
 | `LIVE_METRIC_PLATFORMS` | Élő riportadat platformonként, vesszővel: `ga4`, `search_console`, `google_ads`. Alapból üres → minden platform mintaadat. A `meta_ads` még nem élesíthető (figyelmeztetéssel kimarad, mintaadat marad) | ⬜ |
 | `REPORT_SYNC_SCHEDULER_ENABLED` | Napi riport-adatszinkron (hajnalban, Europe/Budapest, az előző 3 napra); productionben alapból be, `false` kikapcsolja | ⬜ |
 | `MONTHLY_REPORT_SCHEDULER_ENABLED` | Havi riport-vázlatok kísérőlevél-piszkozattal a hónap első munkanapján (Europe/Budapest, 06:00-tól, az előző hónapra); alapból ki, `true` kapcsolja be | ⬜ |
-| `SOCIAL_META_TIKTOK_ENABLED`, `HEYGEN_VIDEO_ENABLED`, `NEWSLETTER_ENABLED` | Funkciókapcsolók, alapból ki (lásd [Állapot a G0 után](#jelenlegi-állapot)) | ⬜ |
+| `SOCIAL_META_TIKTOK_ENABLED`, `HEYGEN_VIDEO_ENABLED`, `NEWSLETTER_ENABLED` | Funkciókapcsolók, alapból ki (lásd [Jelenlegi állapot](#jelenlegi-állapot)) | ⬜ |
 | `PAGESPEED_API_KEY`, `SENTRY_DSN`, `HEYGEN_API_KEY` | Opcionális szolgáltatások | ⬜ |
 
 > **Fontos:** Soha ne commitolj `.env` fájlt a repóba. A `.gitignore` már tartalmazza.
@@ -668,8 +666,8 @@ Az aktuális fázisterv és a kapuk: [`docs/termekcsalad/GROWTH_ENGINE_TERV.md`]
 
 | Fázis | Mi | Állapot |
 |---|---|---|
-| **G0** · Takarítás és határ | Manus-maradványok, Sales/Leads kivezetése, kapcsolók, Anthropic | Kész |
-| **G1** · Valós adat és havi riport | GA4, Search Console, Google Ads, Social Hub-metrikák, napi szinkron, márkák, Word/PDF | Kész, a Meta Ads-adapter még hátravan |
+| **G0** · Takarítás és határ | Manus-maradványok, Sales/Leads kivezetése, kapcsolók, Anthropic | Nagy része kész; a leads/outbound táblák törlése és a Google OAuth-ellenőrzés nyitott |
+| **G1** · Valós adat és havi riport | GA4, Search Console, Google Ads, Social Hub-metrikák, napi szinkron, márkák, Word/PDF | Nagy része kész; a Meta Ads-adapter és a januári kapu nyitott |
 | **G2** · Integráció és kivezetés | Küldés a Social Hubba, webhook, márkaprofil-szinkron | Kész, a régi publikáló kód törlése vár |
 | **G3** · Zárt kör | Havi riport-ütemezés, teljesítmény-visszacsatolás, stratégiai feladatok a publikálásból, közös bejelentkezés | Folyamatban |
 
