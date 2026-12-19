@@ -490,6 +490,14 @@ Működés: a callback a code→token csere után „kiválasztásra vár” sor
 
 **Űrlapok:** a Beállítások → Márka és a profiloldal szerkesztője `activeProfile.id` váltásakor (csak akkor) áll át az új profil adataira, így egyik ügyfél adata nem menthető a másikhoz.
 
+## 11/e. Pillérenkénti teljesítmény-visszacsatolás (G3)
+
+**Hol:** Riportok → „Pillérek teljesítménye” kártya (`reports.pillarPerformance`, alapból az előző naptári hónap), és a havi tartalomterv (`content.generateMonthlyPlan`) promptja.
+
+**Működés:** a profil Social Hubba küldött posztjai (`social_hub_post_deliveries`, a megjelenés ideje a `social_hub_post_states.publishedAtMs`-ből, különben a `published` állapotú poszt `publishedAt`-je) és a Social Hub `GET /clients/{id}/metrics` `posts[]` része (célonként a legutóbbi mérés; a `mock:*` provider kimarad). Az ügyfél-azonosítót a kézbesítési napló adja, márkánként külön ügyfél is lehet. Mérési ablak: a hónap elejétől legfeljebb 91 napig, de legfeljebb ma. Interakció = likes + comments + shares + saves; elérés = reach, ennek híján impressions vagy views. Pillérenként az átlagos interakció/poszt és az összes mért poszt átlagának hányadosa dönt: ≥ 1,2 „növeld” (+5 százalékpont), ≤ 0,8 „csökkentsd” (−5), 2 mért poszt alatt „kevés adat”. A javasolt arány a profil `contentPillars.percentage` értékeiből indul (ezek híján egyenlő elosztás), legalább 5%, összesen 100%. A számítás determinisztikus (`server/reports/pillarPerformance.ts`), a modell csak a kész szöveget kapja (`buildPillarPlanHint`).
+
+**Hibakezelés:** csak olvas, nem ír adatbázisba. Kapcsolat híján nincs hívás. A tervgenerálás rövid időkorláttal, újrapróbálás nélkül kéri le (`loadPillarPlanHint`), hiba vagy adat híján a terv a régi módon készül. Séma- és migrációváltozás nincs.
+
 ## 12. GitHub repo
 
 ```

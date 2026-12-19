@@ -44,6 +44,8 @@ import { mockMetrics, getMetricsSource, isDemoData, isSocialMetricPlatform, METR
 import { describeError, REVOKED_SYNC_ERROR, syncProfileMetrics } from "../reports/syncProfile";
 import { buildReportDocx, reportDocxFileName, DOCX_MIME_TYPE } from "../reports/docx";
 import { buildSocialSection, buildSocialSummary, type ReportContentInput } from "../reports/content";
+import { loadPillarPerformance } from "../socialHub/pillarMetrics";
+import { previousMonth } from "../reports/pillarPerformance";
 
 // data_connections platformjai (OAuth-kapcsolatok). A közösségi csatorna NEM kapcsolat-sor:
 // a Social Hubból jön, a sync külön ágán (server/socialHub).
@@ -315,6 +317,18 @@ export const reportsRouter = router({
       const range = resolveRange(input.from, input.to);
       const { rows, demo } = await getViewMetrics(input.profileId, range.from, range.to);
       return { demo, source: getMetricsSource(), ...range, ...buildConversion(rows) };
+    }),
+
+  // ─── Pillérenkénti teljesítmény (G3) ─────────────────────────────────────
+  // A Social Hubban megjelent posztok mért interakciója pillérenként, és javasolt
+  // arány a következő havi naptárhoz. Alapból az előző naptári hónap. Csak olvas.
+  pillarPerformance: appUserProcedure
+    .input(z.object({ profileId: z.string(), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional() }))
+    .query(async ({ input, ctx }) => {
+      await assertProfileOwnership(ctx.appUser.id, ctx.appUser.role, input.profileId, ctx.appUser.profileId);
+      const profile = await getProfileById(input.profileId);
+      const month = input.month ?? previousMonth(new Date());
+      return loadPillarPerformance({ profileId: input.profileId, month, profilePillars: profile?.contentPillars ?? [] });
     }),
 
   // ─── Havi ütemezés ───────────────────────────────────────────────────────

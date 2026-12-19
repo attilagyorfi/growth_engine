@@ -15,6 +15,7 @@ import { invokeLLM, parseLLMJson } from "../_core/llm";
 import { assertProfileOwnership } from "../_core/ownership";
 import { checkAiUsageLimit, recordAiUsage, aiLimitError } from "../authDb";
 import { normalizeHashtags } from "../_core/hashtags";
+import { loadPillarPlanHint } from "../socialHub/pillarMetrics";
 import {
   getContentByProfile, getContentById, createContent, updateContent, deleteContent, getProfileById,
   createNotification,
@@ -226,11 +227,18 @@ export const contentRouter = router({
       const platforms = input.platforms ?? ["LinkedIn", "Facebook", "Instagram"];
       const pillars = input.contentPillars ?? ["Edukáció", "Inspiráció", "Termék/Szolgáltatás", "Közösség", "Mögöttes tartalom"];
       const daysInMonth = new Date(input.year, input.month + 1, 0).getDate();
+      // Teljesítmény-visszacsatolás (G3): az előző hónap mért posztjai alapján javasolt pillérarányok.
+      // Hiba vagy adat híján null, ilyenkor a terv a régi módon készül.
+      const pillarHint = input.isOnboarding ? null : await loadPillarPlanHint({
+        profileId: input.profileId,
+        year: input.year,
+        monthIndex: input.month,
+      });
 
       const response = await invokeLLM({
         messages: [
           { role: "system", content: "Te egy tapasztalt közösségi média tartalomtervező vagy. Teljes havi tartalomtervet készítesz. Kizárólag érvényes JSON-t adj vissza. MINDEN szöveges értéket KIZÁRÓLAG MAGYARUL írj meg." },
-          { role: "user", content: `Készíts teljes havi tartalomtervet ${monthName} hónapra.\nPlatformok: ${platforms.join(", ")}\nTartalom pillérek: ${pillars.join(", ")}\n${input.intelligenceData ? `Vállalati kontextus: ${JSON.stringify(input.intelligenceData).slice(0, 800)}` : ""}\n\nGenerálj pontosan 12-16 bejegyzést egyenletesen elosztva a hónapban.\nAdj vissza JSON-t: posts (tömb, minden elem: {title: string, platform: string, pillar: string, caption: string, hashtags: string[], scheduledDay: number (1-${daysInMonth}), format: string})` as string },
+          { role: "user", content: `Készíts teljes havi tartalomtervet ${monthName} hónapra.\nPlatformok: ${platforms.join(", ")}\nTartalom pillérek: ${pillars.join(", ")}\n${input.intelligenceData ? `Vállalati kontextus: ${JSON.stringify(input.intelligenceData).slice(0, 800)}` : ""}${pillarHint ? `\n\n${pillarHint}` : ""}\n\nGenerálj pontosan 12-16 bejegyzést egyenletesen elosztva a hónapban.\nAdj vissza JSON-t: posts (tömb, minden elem: {title: string, platform: string, pillar: string, caption: string, hashtags: string[], scheduledDay: number (1-${daysInMonth}), format: string})` as string },
         ],
         response_format: {
           type: "json_schema",

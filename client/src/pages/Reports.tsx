@@ -20,6 +20,7 @@ import { downloadBase64File } from "@/lib/downloadFile";
 import { socialSyncNotice } from "@/lib/socialSyncNotice";
 import { connectionStatusText, googleReturnNotice, googleSelectionNoun } from "@/lib/googleConnect";
 import { GoogleAccountPicker, GoogleConnectButtons } from "@/components/GoogleDataSources";
+import { PillarPerformanceCard } from "@/components/PillarPerformanceCard";
 import { toast } from "sonner";
 import { Streamdown } from "streamdown";
 import {
@@ -232,6 +233,9 @@ export default function Reports() {
             <p className="text-xs font-medium w-full" style={{ color: "var(--qa-warning)" }}>{socialNotice}</p>
           )}
         </div>
+
+        {/* Pillérenkénti teljesítmény-visszacsatolás (G3) */}
+        {profileId && <PillarPerformanceCard profileId={profileId} />}
 
         {/* Reports list — sidebar */}
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4">
