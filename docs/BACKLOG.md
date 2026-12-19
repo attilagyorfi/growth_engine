@@ -16,5 +16,12 @@ Jelölések:
 - [x] Stratégiai feladatok státusza a tényleges publikálásból, például „heti 3 LinkedIn-poszt” teljesül-e (G3). (PR #170, 2026-12-19)
 - [ ] [JÓVÁHAGYÁS] Leads- és outbound-táblák és halott útvonalak törlése migrációval (G0 utolsó tétele).
 - [ ] Jelentés a 162 távoli ágról: melyik mergelt és törölhető. Csak lista a PR-leírásban, ágat nem töröl.
+- [ ] Marketing-audit 1/7: a SEO-audit felmérése a `docs/termekcsalad/MARKETING_AUDIT_TERV.md` öt területe szerint. Mit nyer ki már, mi hiányzik, kell-e sémaváltozás. Csak jelentés a PR-ben és a tervfájlban.
+- [ ] Marketing-audit 2/7: az öt mintaoldal fixture-ként, hálózat nélküli tesztekkel (a terv „Tesztek” része).
+- [ ] Marketing-audit 3/7: a hiányzó jelek kinyerése: CTA-k, űrlapok, elérhetőség, bizalmi elemek, jogi oldalak.
+- [ ] Marketing-audit 4/7: szabályalapú pontozás az öt területre, Erős/Figyelendő/Javítandó státusszal, a mintaoldalakra rögzített elvárással.
+- [ ] Marketing-audit 5/7: riportnézet: összpontszám, területi blokkok, bizonyítékok, a 3–5 legfontosabb javítás. Ha az 1/7 sémaváltozást talált szükségesnek, az külön `[JÓVÁHAGYÁS]` tétel lesz.
+- [ ] Marketing-audit 6/7: G2A-arculatú PDF-export a meglévő riportmotorral.
+- [ ] Marketing-audit 7/7: AI-javaslatok Claude-dal, mindegyik egy kinyert bizonyítékra hivatkozik, a pontszámot nem írja felül; ellenőrzés az öt mintaoldalon, hogy nincs kitalált állítás.
 - [ ] [JÓVÁHAGYÁS] [BLOKKOLT: minden ügyfél a Social Hubon publikál] Régi publikáló kód és táblák törlése: `scheduler.ts`, `socialPublisher.ts`, `publishing.ts`, közösségi OAuth-fájlok, `social_connections`, `scheduled_posts`, `social_tokens` (G2).
 - [ ] [BLOKKOLT: Social Hub `ads_read` Meta App Review] Meta Ads-metrikák a riportba a Social Hub `metrics` végpontján keresztül.
