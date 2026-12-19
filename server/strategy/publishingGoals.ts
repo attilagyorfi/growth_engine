@@ -32,9 +32,10 @@ const PLATFORM_PATTERNS: [PostPlatform, RegExp][] = [
   // A hosszú nevek után rag jöhet (LinkedInen, Facebookon), ezért ott csak elöl van határ.
   ["linkedin", new RegExp(`${L}linked\\s*-?\\s*in`, "iu")],
   ["facebook", new RegExp(`${L}(?:facebook|fb${R})`, "iu")],
-  ["instagram", new RegExp(`${L}(?:instagram|insta${R})`, "iu")],
+  ["instagram", new RegExp(`${L}(?:instagram|insta${R}|ig${R})`, "iu")],
   ["tiktok", new RegExp(`${L}tik\\s*-?\\s*tok`, "iu")],
-  ["twitter", new RegExp(`${L}(?:twitter|x${R})`, "iu")],
+  // Az „X” csak kötőjeles alakban (X-poszt, X-en), mert a „2 x poszt” szorzó.
+  ["twitter", new RegExp(`${L}(?:twitter|x(?=-\\p{L}))`, "iu")],
 ];
 
 /** Csatornák, amelyekre a Growth Engine nem publikál: ilyen célt nem tudunk mérni. */
