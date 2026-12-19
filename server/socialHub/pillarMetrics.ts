@@ -20,6 +20,7 @@ import {
   buildPillarPlanHint,
   evaluatePillarPerformance,
   monthBounds,
+  previousMonth,
   type PillarPerformance,
   type ProfilePillar,
   type PublishedPost,
@@ -142,7 +143,7 @@ export async function loadPillarPerformance(
 }
 
 /**
- * A havi tartalomterv promptjához: a tervezett hónap előtti hónap értékelése rövid szövegként.
+ * A havi tartalomterv promptjához: a tervezett hónap előtti legutóbbi lezárt hónap értékelése rövid szövegként.
  * Soha nem dob, és rövid időkorláttal, újrapróbálás nélkül hív, hogy a tervgenerálást ne lassítsa;
  * hiba vagy adat híján null, és a terv a régi módon készül.
  */
@@ -153,8 +154,10 @@ export async function loadPillarPlanHint(
   try {
     const loadPillars = deps.loadProfilePillars ?? (async (id: string) => (await getProfileById(id))?.contentPillars ?? []);
     const profilePillars = await loadPillars(input.profileId);
-    const prev = new Date(Date.UTC(input.year, input.monthIndex - 1, 1));
-    const month = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, "0")}`;
+    // A legutóbbi lezárt hónap a tervezett hónap előtt: decemberben a januárt tervezve a november.
+    const planStart = new Date(Date.UTC(input.year, input.monthIndex, 1));
+    const now = (deps.now ?? (() => new Date()))();
+    const month = previousMonth(now < planStart ? now : planStart);
     const outcome = await loadPillarPerformance(
       { profileId: input.profileId, month, profilePillars },
       { createClient: (config) => createSocialHubClient(config, { timeoutMs: 5_000, maxRetries: 0 }), ...deps },

@@ -12,7 +12,7 @@ Jelölések:
 - [x] Havi riport-ütemezés: a hónap első munkanapján minden aktív profil havi riportja vázlatként elkészül, kísérőlevél-piszkozattal, és értesítés megy róla (GROWTH_ENGINE_TERV G3). Ez a „márciusi riport élőben” kapu feltétele. (PR #166, 2026-12-18)
 - [ ] A README régi, Manus-korszakos fejezeteinek frissítése a valós állapotra; a `todo.md` áthelyezése `docs/archive/` alá, rövid utalással a GROWTH_ENGINE_TERV-re.
 - [x] Ellenőrző lista a kapuhoz: szkript vagy admin nézet, amely profilonként megmutatja, mely riportforrás él (GA4, Search Console, Social Hub, Google Ads) és melyik mintaadat. Csak olvas. (PR #168, 2026-12-18)
-- [x] Teljesítmény-visszacsatolás: a publikált posztok metrikái alapján pillérenkénti értékelés és javaslat a következő havi naptárhoz (G3). (2026-12-19)
+- [x] Teljesítmény-visszacsatolás: a publikált posztok metrikái alapján pillérenkénti értékelés és javaslat a következő havi naptárhoz (G3). (PR #169, 2026-12-19)
 - [ ] Stratégiai feladatok státusza a tényleges publikálásból, például „heti 3 LinkedIn-poszt” teljesül-e (G3).
 - [ ] [JÓVÁHAGYÁS] Leads- és outbound-táblák és halott útvonalak törlése migrációval (G0 utolsó tétele).
 - [ ] Jelentés a 162 távoli ágról: melyik mergelt és törölhető. Csak lista a PR-leírásban, ágat nem töröl.

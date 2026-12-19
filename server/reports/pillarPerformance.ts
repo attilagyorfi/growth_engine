@@ -49,8 +49,9 @@ export type PillarStat = {
   /** A pillér posztonkénti átlagos interakciója az összes mért poszt átlagához képest. */
   index: number | null;
   action: PillarAction;
-  currentShare: number;
-  suggestedShare: number;
+  /** Tervezett és javasolt arány (%). Null, ha a pillér nem aktív pillére a profilnak (vagy „Pillér nélkül”). */
+  currentShare: number | null;
+  suggestedShare: number | null;
 };
 
 export type PillarPerformance = {
@@ -175,8 +176,9 @@ export function evaluatePillarPerformance(input: {
   const latestByTarget = new Map<string, SocialHubPostMetric>();
   for (const row of input.metrics) {
     if (!isRealProvider(row.provider)) continue;
-    const prev = latestByTarget.get(row.target_id);
-    if (!prev || Date.parse(row.captured_at) > Date.parse(prev.captured_at)) latestByTarget.set(row.target_id, row);
+    const key = `${row.post_id}|${row.target_id}`;
+    const prev = latestByTarget.get(key);
+    if (!prev || Date.parse(row.captured_at) > Date.parse(prev.captured_at)) latestByTarget.set(key, row);
   }
   const bySocialHubPost = new Map<string, { engagement: number; reach: number }>();
   for (const row of Array.from(latestByTarget.values())) {
@@ -215,10 +217,14 @@ export function evaluatePillarPerformance(input: {
   }
 
   const avgEngagement = measuredPosts ? totalEngagement / measuredPosts : 0;
+  const activeNames = new Set(input.profilePillars.filter((p) => p.active !== false && p.name.trim()).map((p) => p.name.trim()));
   const names = new Set<string>(perPillar.keys());
-  for (const p of input.profilePillars) if (p.active !== false && p.name.trim()) names.add(p.name.trim());
+  for (const name of Array.from(activeNames)) names.add(name);
   const nameList = Array.from(names);
-  const current = plannedShares(nameList, input.profilePillars);
+  // Arányt csak a profil aktív pillérei kapnak; ha a profilnak nincs aktív pillére,
+  // akkor a mért pillérek. A „Pillér nélkül” csoport soha.
+  const eligible = (name: string) => name !== UNASSIGNED_PILLAR && (activeNames.size ? activeNames.has(name) : true);
+  const current = plannedShares(nameList.filter(eligible), input.profilePillars);
 
   const draft = nameList.map((pillar) => {
     const acc = perPillar.get(pillar) ?? { posts: 0, engagement: 0, reach: 0 };
@@ -231,13 +237,13 @@ export function evaluatePillarPerformance(input: {
   // A „Pillér nélkül” csoportnak nem javaslunk arányt.
   const adjusted = new Map<string, number>();
   for (const d of draft) {
-    if (d.pillar === UNASSIGNED_PILLAR) continue;
+    if (!eligible(d.pillar)) continue;
     const base = current.get(d.pillar) ?? 0;
     const step = d.action === "increase" ? SHARE_STEP : d.action === "decrease" ? -SHARE_STEP : 0;
     adjusted.set(d.pillar, Math.max(MIN_SHARE, base + step));
   }
   const suggested = toWholePercents(adjusted);
-  const currentWhole = toWholePercents(new Map(Array.from(current.entries()).filter(([k]) => k !== UNASSIGNED_PILLAR)));
+  const currentWhole = toWholePercents(current);
 
   const pillars: PillarStat[] = draft.map((d) => ({
     pillar: d.pillar,
@@ -249,8 +255,8 @@ export function evaluatePillarPerformance(input: {
     engagementRate: d.acc.reach > 0 ? round(d.acc.engagement / d.acc.reach, 4) : null,
     index: d.index === null ? null : round(d.index, 2),
     action: d.action,
-    currentShare: currentWhole.get(d.pillar) ?? 0,
-    suggestedShare: suggested.get(d.pillar) ?? 0,
+    currentShare: eligible(d.pillar) ? currentWhole.get(d.pillar) ?? 0 : null,
+    suggestedShare: eligible(d.pillar) ? suggested.get(d.pillar) ?? 0 : null,
   }));
   pillars.sort((a, b) => (b.index ?? -1) - (a.index ?? -1) || b.posts - a.posts || a.pillar.localeCompare(b.pillar, "hu"));
 
@@ -272,11 +278,11 @@ const ACTION_TEXT: Record<PillarAction, string> = {
 export function buildPillarPlanHint(result: PillarPerformance): string | null {
   if (!result.measuredPosts) return null;
   const lines = result.pillars
-    .filter((p) => p.pillar !== UNASSIGNED_PILLAR)
+    .filter((p) => p.suggestedShare !== null)
     .map((p) => `- ${p.pillar}: ${ACTION_TEXT[p.action]}; javasolt arány ${p.suggestedShare}%`);
   if (!lines.length) return null;
   return [
-    `Az előző hónap (${result.month}) mért posztjai alapján a pillérek teljesítménye és a javasolt arányok:`,
+    `A legutóbbi lezárt hónap (${result.month}) mért posztjai alapján a pillérek teljesítménye és a javasolt arányok:`,
     ...lines,
     "A posztok pillérenkénti eloszlását ehhez igazítsd.",
   ].join("\n");

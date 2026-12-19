@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 import { Layers, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   formatRate,
   PILLAR_ACTION_HINT,
@@ -52,7 +53,7 @@ export function PillarPerformanceCard({ profileId }: { profileId: string }) {
       </div>
       <p className="text-xs mb-3" style={{ color: "var(--qa-fg3)" }}>
         A Social Hubban megjelent posztok reakciói, hozzászólásai, megosztásai és mentései pillérenként.
-        A javasolt arányt a következő havi tartalomterv is figyelembe veszi.
+        A következő havi tartalomterv a javasolt arányhoz igazodik.
       </p>
 
       {isLoading ? (
@@ -80,7 +81,7 @@ export function PillarPerformanceCard({ profileId }: { profileId: string }) {
                   <th className="text-right font-semibold py-1.5 px-3">Posztok</th>
                   <th className="text-right font-semibold py-1.5 px-3">Interakció / poszt</th>
                   <th className="text-right font-semibold py-1.5 px-3">Elérés / poszt</th>
-                  <th className="text-right font-semibold py-1.5 px-3">Arány</th>
+                  <th className="text-right font-semibold py-1.5 px-3">Interakció / elérés</th>
                   <th className="text-left font-semibold py-1.5 px-3">Javaslat</th>
                   <th className="text-right font-semibold py-1.5 pl-3">Arány a tervben</th>
                 </tr>
@@ -94,12 +95,18 @@ export function PillarPerformanceCard({ profileId }: { profileId: string }) {
                     <td className="py-1.5 px-3 text-right" style={{ color: "var(--qa-fg2)" }}>{p.posts ? p.avgReach.toLocaleString("hu-HU") : "–"}</td>
                     <td className="py-1.5 px-3 text-right" style={{ color: "var(--qa-fg2)" }}>{formatRate(p.engagementRate)}</td>
                     <td className="py-1.5 px-3">
-                      <span title={PILLAR_ACTION_HINT[p.action]} className="font-semibold" style={{ color: ACTION_COLOR[p.action] }}>
-                        {PILLAR_ACTION_LABEL[p.action]}
-                      </span>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span tabIndex={0} className="font-semibold underline decoration-dashed underline-offset-4 cursor-help"
+                            style={{ color: ACTION_COLOR[p.action] }}>
+                            {PILLAR_ACTION_LABEL[p.action]}
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>{PILLAR_ACTION_HINT[p.action]}</TooltipContent>
+                      </Tooltip>
                     </td>
                     <td className="py-1.5 pl-3 text-right" style={{ color: "var(--qa-fg2)" }}>
-                      {p.pillar === "Pillér nélkül" ? "–" : `${p.currentShare}% → ${p.suggestedShare}%`}
+                      {p.suggestedShare === null ? "–" : `${p.currentShare ?? 0}% → ${p.suggestedShare}%`}
                     </td>
                   </tr>
                 ))}
@@ -109,7 +116,7 @@ export function PillarPerformanceCard({ profileId }: { profileId: string }) {
           <p className="text-xs mt-3" style={{ color: "var(--qa-fg3)" }}>
             {data.result.measuredPosts} mért poszt, átlagosan {data.result.avgEngagement.toLocaleString("hu-HU")} interakcióval.
             {data.result.unmeasuredPosts > 0 && ` ${data.result.unmeasuredPosts} megjelent posztnak még nincs mérése.`}
-            {" "}Az arány az interakció és az elérés hányadosa.
+            {" "}A „–” arányú pillér nem aktív pillére a profilnak.
           </p>
         </>
       )}

@@ -119,8 +119,39 @@ describe("evaluatePillarPerformance", () => {
     const r = evaluatePillarPerformance({ month: "2026-11", posts, metrics, profilePillars: [] });
     expect(r.measuredPosts).toBe(1);
     expect(r.pillars.map((p) => p.pillar)).toEqual([UNASSIGNED_PILLAR]);
-    expect(r.pillars[0].suggestedShare).toBe(0);
+    expect(r.pillars[0].suggestedShare).toBeNull();
     expect(buildPillarPlanHint(r)).toBeNull();
+  });
+
+  it("inaktív vagy a profilban nem szereplő pillér nem kap arányt, és a promptba sem kerül", () => {
+    const r = evaluatePillarPerformance({
+      month: "2026-11",
+      posts: [
+        post("a1", "Edukáció", "2026-11-03"), post("a2", "Edukáció", "2026-11-04"),
+        post("r1", "Régi", "2026-11-05"), post("r2", "Régi", "2026-11-06"),
+        post("x1", "Ismeretlen", "2026-11-07"), post("x2", "Ismeretlen", "2026-11-08"),
+      ],
+      metrics: [metric("sh-a1", 10), metric("sh-a2", 10), metric("sh-r1", 80), metric("sh-r2", 80), metric("sh-x1", 60), metric("sh-x2", 60)],
+      profilePillars: [{ name: "Edukáció", percentage: 100, active: true }, { name: "Régi", percentage: 50, active: false }],
+    });
+    const byName = Object.fromEntries(r.pillars.map((p) => [p.pillar, p]));
+    expect(byName["Régi"]).toMatchObject({ action: "increase", currentShare: null, suggestedShare: null });
+    expect(byName["Ismeretlen"]).toMatchObject({ currentShare: null, suggestedShare: null });
+    expect(byName["Edukáció"]).toMatchObject({ action: "decrease", currentShare: 100, suggestedShare: 100 });
+    const hint = buildPillarPlanHint(r)!;
+    expect(hint).toContain("- Edukáció:");
+    expect(hint).not.toContain("Régi");
+    expect(hint).not.toContain("Ismeretlen");
+  });
+
+  it("aktív pillér nélküli profilnál a mért pillérek egyenlő arányból indulnak", () => {
+    const r = evaluatePillarPerformance({
+      month: "2026-11",
+      posts: [post("a1", "A", "2026-11-03"), post("b1", "B", "2026-11-04")],
+      metrics: [metric("sh-a1", 10), metric("sh-b1", 10)],
+      profilePillars: [],
+    });
+    expect(r.pillars.map((p) => p.currentShare)).toEqual([50, 50]);
   });
 
   it("buildPillarPlanHint: mért poszt nélkül null, különben rövid szöveg a javasolt arányokkal", () => {
@@ -234,6 +265,18 @@ describe("loadPillarPlanHint", () => {
     });
     expect(getClientMetricsRange).toHaveBeenCalledWith("c1", "2026-12-01", "2027-01-02");
     expect(hint).toContain("Edukáció");
+  });
+
+  it("a hónap közben tervezve a legutóbbi lezárt hónapot nézi", async () => {
+    const getClientMetricsRange = vi.fn(async (clientId: string, from: string, to: string) => ({ client_id: clientId, from, to, accounts: [], posts: [] }));
+    await loadPillarPlanHint({ profileId: "p", year: 2027, monthIndex: 0 }, {
+      now: () => new Date("2026-12-19T08:00:00Z"),
+      config: CONFIG,
+      loadProfilePillars: async () => [],
+      loadPosts: async () => ({ posts: [post("a1", "Edukáció", "2026-11-03")], socialHubClientIds: ["c1"] }),
+      createClient: () => ({ getClientMetricsRange }),
+    });
+    expect(getClientMetricsRange).toHaveBeenCalledWith("c1", "2026-11-01", "2026-12-19");
   });
 
   it("soha nem dob: hibánál null", async () => {
