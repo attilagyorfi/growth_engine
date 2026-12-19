@@ -167,7 +167,9 @@ export default function TasksTab({ profileId, strategyId }: TasksTabProps) {
                           >
                             {currentGoalText(progress[task.id])}
                           </Badge>
-                          <span className="text-muted-foreground">{previousGoalText(progress[task.id])}</span>
+                          {previousGoalText(progress[task.id]) && (
+                            <span className="text-muted-foreground">{previousGoalText(progress[task.id])}</span>
+                          )}
                         </div>
                       )}
                     </div>
