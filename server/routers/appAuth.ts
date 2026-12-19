@@ -112,8 +112,7 @@ export const appAuthRouter = router({
       // subscriptionPlan-t tárolta fizetés nélkül → bárki "agency"-vel regisztrálva
       // ingyen megkapta a legmagasabb AI-kvótát (valós OpenAI/HeyGen költség a
       // tulajnak). Most a fiók MINDIG "free" tier-en jön létre; fizetős csomagot
-      // csak a Stripe billing flow (webhook) állíthat be. A kért csomagot a
-      // hírlevél-lead notes mezője megőrzi (lentebb), hogy a tulaj lássa a szándékot.
+      // csak a Stripe billing flow (webhook) állíthat be.
       const user = await createAppUser({
         id,
         email: input.email.toLowerCase(),
@@ -128,38 +127,19 @@ export const appAuthRouter = router({
       });
       if (!user) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Regisztráció sikertelen" });
 
-      // Save newsletter subscriber to leads (owner's CRM)
+      // Hírlevél-feliratkozás: e-mail címenként egy sor (ismételt regisztrációnál nem duplikál).
       if (input.newsletterConsent) {
         try {
-          const { getDb, getProfilesByAppUser } = await import("../db");
-          const { leads, appUsers } = await import("../../drizzle/schema");
+          const { getDb } = await import("../db");
+          const { newsletterSubscribers } = await import("../../drizzle/schema");
           const { nanoid: nid } = await import("nanoid");
-          const { eq: eqLead } = await import("drizzle-orm");
           const db = await getDb();
-          // FIX: az `appUsers.profileId` a felhasználó "aktív" client-profile
-          // mutatója — a super_adminnál gyakran null, miközben már van saját
-          // clientProfile-ja. Fallback: lekérjük a tulajdonolt profilokat, és
-          // az elsőre csatoljuk a leadet. Anélkül egyetlen hírlevél-feliratkozó
-          // sem mentődik le (élesteszttel igazolva: a panel "0 fő"-t mutatott).
-          const ownerRows = await db!.select().from(appUsers).where(eqLead(appUsers.role, "super_admin" as any)).limit(1);
-          const owner = ownerRows[0];
-          let ownerProfileId = owner?.profileId ?? null;
-          if (!ownerProfileId && owner?.id) {
-            const profs = await getProfilesByAppUser(owner.id);
-            ownerProfileId = profs[0]?.id ?? null;
-          }
-          if (ownerProfileId) {
-            await db!.insert(leads).values({
-              id: nid(),
-              profileId: ownerProfileId,
-              company: "Hírlevél feliratkozó",
-              contact: input.name ?? input.email,
-              email: input.email,
-              source: "regisztráció",
-              status: "new",
-              notes: `Hírlevél feliratkozó – regisztrációs form. Csomag: ${input.subscriptionPlan ?? "free"}`,
-            });
-          }
+          await db!.insert(newsletterSubscribers).values({
+            id: nid(),
+            email: input.email.toLowerCase(),
+            name: input.name ?? null,
+            source: "regisztráció",
+          }).onDuplicateKeyUpdate({ set: { email: input.email.toLowerCase() } });
         } catch { /* non-fatal */ }
       }
 

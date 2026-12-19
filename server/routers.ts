@@ -23,7 +23,6 @@ import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 import {
   getAllProfiles, getProfileById, getProfilesByAppUser, upsertProfile, deleteProfile, setProfileExternalRef,
-  getLeadsByProfile, getLeadById, createLead, updateLead, deleteLead,
   createContent,
   getStrategiesByProfile, getStrategyById, createStrategy, updateStrategy,
   getEmailIntegration, upsertEmailIntegration,
@@ -73,19 +72,15 @@ const dailyTasksCache = createDailyCache<DailyTasksResult>();
 async function generateDailyTasks(profileId: string): Promise<DailyTasksResult> {
   const strategy = await getActiveStrategyVersion(profileId);
   const { getDb } = await import("./db");
-  const { leads: leadsTable, contentPosts: postsTable } = await import("../drizzle/schema");
+  const { contentPosts: postsTable } = await import("../drizzle/schema");
   const { eq, and } = await import("drizzle-orm");
   const rawDb = await getDb();
-  const newLeads = rawDb ? await rawDb.select().from(leadsTable)
-    .where(and(eq(leadsTable.profileId, profileId), eq(leadsTable.status, "new")))
-    .limit(5) : [];
   const draftPosts = rawDb ? await rawDb.select().from(postsTable)
     .where(and(eq(postsTable.profileId, profileId), eq(postsTable.status, "draft")))
     .limit(5) : [];
 
   const contextParts = [
     formatStrategyForDailyTasks(strategy),
-    newLeads.length > 0 ? `${newLeads.length} új lead vár feldolgozásra.` : "Nincs új lead.",
     draftPosts.length > 0 ? `${draftPosts.length} piszkozat tartalom vár jóváhagyásra.` : "Nincs piszkozat tartalom.",
   ];
 
@@ -98,7 +93,6 @@ async function generateDailyTasks(profileId: string): Promise<DailyTasksResult> 
 FONTOS: Minden feladathoz adj meg egy actionType-ot és egy link URL-t az alábbi szabályok szerint:
 - Ha a feladat stratégiával kapcsolatos: actionType="strategy", link="/strategia?autoGenerate=true"
 - Ha a feladat tartalommal kapcsolatos (poszt, cikk, social): actionType="content", link="/tartalom-studio"
-- Ha a feladat lead-del vagy értékesítéssel kapcsolatos: actionType="sales", link="/ertekesites"
 - Ha a feladat kampánnyal kapcsolatos: actionType="campaign", link="/kampanyok"
 - Ha a feladat intelligence/elemzéssel kapcsolatos: actionType="intelligence", link="/intelligencia"
 - Egyéb esetben: actionType="other", link="/iranyitopult"
@@ -254,71 +248,12 @@ export const appRouter = router({
       }),
   }),
 
-  // ─── Leads ──────────────────────────────────────────────────────────────────
-  leads: router({
-    list: appUserProcedure
-      .input(z.object({ profileId: z.string() }))
-      .query(async ({ input, ctx }) => {
-        await assertProfileOwnership(ctx.appUser.id, ctx.appUser.role, input.profileId, ctx.appUser.profileId);
-        return getLeadsByProfile(input.profileId);
-      }),
-
-    create: appUserProcedure
-      .input(z.object({
-        profileId: z.string(),
-        company: z.string().min(1),
-        contact: z.string().min(1),
-        email: z.string().email(),
-        phone: z.string().optional(),
-        position: z.string().optional(),
-        industry: z.string().optional(),
-        website: z.string().optional(),
-        source: z.string().optional(),
-        notes: z.string().optional(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        await assertProfileOwnership(ctx.appUser.id, ctx.appUser.role, input.profileId, ctx.appUser.profileId);
-        return createLead({ ...input, id: nanoid(), status: "new" });
-      }),
-
-    update: appUserProcedure
-      .input(z.object({
-        id: z.string(),
-        company: z.string().optional(),
-        contact: z.string().optional(),
-        email: z.string().email().optional(),
-        phone: z.string().optional(),
-        position: z.string().optional(),
-        industry: z.string().optional(),
-        website: z.string().optional(),
-        source: z.string().optional(),
-        status: z.enum(["new", "researched", "email_draft", "approved", "sent", "replied", "meeting", "closed_won", "closed_lost"]).optional(),
-        score: z.number().optional(),
-        notes: z.string().optional(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        const lead = await getLeadById(input.id);
-        if (!lead) throw new TRPCError({ code: "NOT_FOUND", message: "A lead nem található" });
-        await assertProfileOwnership(ctx.appUser.id, ctx.appUser.role, lead.profileId, ctx.appUser.profileId);
-        const { id, ...updates } = input;
-        return updateLead(id, updates);
-      }),
-
-    delete: appUserProcedure
-      .input(z.object({ id: z.string() }))
-      .mutation(async ({ input, ctx }) => {
-        const lead = await getLeadById(input.id);
-        if (!lead) throw new TRPCError({ code: "NOT_FOUND", message: "A lead nem található" });
-        await assertProfileOwnership(ctx.appUser.id, ctx.appUser.role, lead.profileId, ctx.appUser.profileId);
-        return deleteLead(input.id);
-      }),
-  }),
-
   // ─── Outbound + Inbound email modulok TELJES ELTÁVOLÍTÁSA ──────────────────
   // 2026-06: az értékesítés-modult kivettük (mindenki a saját email
   // szolgáltatóját használja). Ez automatikusan megszüntette a security audit
   // #1 (spam-relay) és #2 (LinkedIn OAuth bypass kontextus) kritikus
-  // sebezhetőségét. A leads tábla MEGMARAD a hírlevél-feliratkozók miatt.
+  // sebezhetőségét. A leads táblát a 0029 törölte (G0); a hírlevél-feliratkozók
+  // a newsletter_subscribers táblában vannak.
 
   // ─── Content Posts ──────────────────────────────────────────────────────────
   content: contentRouter,

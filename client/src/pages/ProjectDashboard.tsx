@@ -20,7 +20,6 @@ import {
   RefreshCw,
   TrendingUp,
   Calendar,
-  Users,
   ChevronRight,
   Sparkles,
 } from "lucide-react";
@@ -229,7 +228,7 @@ export default function ProjectDashboard() {
         </div>
 
         {/* Progress Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 
           {/* Onboarding Card */}
           <div
@@ -377,46 +376,6 @@ export default function ProjectDashboard() {
               disabled={!hasProfile || setActive.isPending}
               className="mt-auto flex items-center gap-1.5 text-xs font-medium transition-all hover:opacity-80 disabled:opacity-40"
               style={{ color: progress?.content.done ? "oklch(0.7 0.18 165)" : "var(--qa-fg4)" }}
-            >
-              <LayoutDashboard size={12} />
-              Megnyitás
-              <ChevronRight size={12} />
-            </button>
-          </div>
-
-          {/* Leads Card */}
-          <div
-            className="rounded-2xl p-5 flex flex-col gap-3"
-            style={{ background: "var(--qa-surface)", border: `1px solid ${progress?.leads.done ? "oklch(0.7 0.2 50 / 30%)" : "var(--qa-border)"}` }}
-          >
-            <div className="flex items-center justify-between">
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center"
-                style={{ background: progress?.leads.done ? "oklch(0.7 0.2 50 / 20%)" : "oklch(0.55 0.015 240 / 15%)" }}
-              >
-                <Users size={16} style={{ color: progress?.leads.done ? "oklch(0.8 0.18 50)" : "var(--qa-fg3)" }} />
-              </div>
-              <StatusBadge done={!!progress?.leads.done} label={`${progress?.leads.count ?? 0} lead`} />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-white mb-0.5">Leadek</p>
-              {progressLoading ? (
-                <div className="h-3 w-24 rounded animate-pulse" style={{ background: "var(--qa-surface3)" }} />
-              ) : progress?.leads.latest ? (
-                <p className="text-xs truncate" style={{ color: "var(--qa-fg4)" }}>
-                  {progress.leads.latest.company} – {progress.leads.latest.contact}
-                </p>
-              ) : (
-                <p className="text-xs" style={{ color: "var(--qa-fg4)" }}>
-                  {hasProfile ? "Még nincs lead" : "Onboarding szükséges"}
-                </p>
-              )}
-            </div>
-            <button
-              onClick={handleOpenDashboard}
-              disabled={!hasProfile || setActive.isPending}
-              className="mt-auto flex items-center gap-1.5 text-xs font-medium transition-all hover:opacity-80 disabled:opacity-40"
-              style={{ color: progress?.leads.done ? "oklch(0.8 0.18 50)" : "var(--qa-fg4)" }}
             >
               <LayoutDashboard size={12} />
               Megnyitás

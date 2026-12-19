@@ -18,7 +18,6 @@ import {
   Brain, Image, Video, Target, FileText, Clock, Send, Sparkles,
 } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
-import { useData } from "@/contexts/DataContext";
 import { useProfile } from "@/contexts/ProfileContext";
 import { useAppAuth } from "@/hooks/useAppAuth";
 import { useActiveProject } from "@/hooks/useActiveProject";
@@ -45,7 +44,6 @@ const PLATFORM_LABELS: Record<string, string> = {
 
 export default function Dashboard() {
   const [, navigate] = useLocation();
-  const { leads } = useData();
   const { activeProfile } = useProfile();
   const { isSuperAdmin, user } = useAppAuth();
   const { activeProject } = useActiveProject();
@@ -105,20 +103,10 @@ export default function Dashboard() {
     neutral: { bg: "var(--qa-surface2)", fg: "var(--qa-fg2)" },
   };
 
-  // Feliratkozók e hónapban (valós createdAt alapján)
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const leadsThisMonth = (leads as any[]).filter(l => {
-    const t = toTime(l?.createdAt);
-    return t != null && t >= monthStart;
-  }).length;
 
   // „A hónap számokban" — valós KPI-k + laikus magyarázó mondat (#7).
   const kpis = [
-    {
-      key: "subs", label: "Hírlevél feliratkozók", value: (leads as any[]).length,
-      sub: leadsThisMonth > 0 ? `+${leadsThisMonth} ebben a hónapban` : "összesen",
-      explain: "Ennyien iratkoztak fel a hírleveledre — nekik közvetlenül tudsz üzenni.",
-    },
     {
       key: "content", label: "Elkészült tartalmak", value: contentItems.length,
       sub: `${activeContent} aktív`,
@@ -173,10 +161,10 @@ export default function Dashboard() {
   const topPlatformKey = Object.entries(platformCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
   const topPlatform = topPlatformKey ? (PLATFORM_LABELS[topPlatformKey] ?? topPlatformKey) : null;
 
-  const insightQuiet = createdThisMonth === 0 && publishedThisMonth === 0 && leadsThisMonth === 0;
+  const insightQuiet = createdThisMonth === 0 && publishedThisMonth === 0;
   const insightSummary = insightQuiet
-    ? "Ebben a hónapban egyelőre csend van — még nincs új tartalom vagy feliratkozó."
-    : `Ebben a hónapban ${publishedThisMonth} poszt ment ki${topPlatform ? ` (legaktívabb csatorna: ${topPlatform})` : ""}, ${leadsThisMonth > 0 ? `+${leadsThisMonth} feliratkozó érkezett` : "feliratkozó még nem érkezett"}.`;
+    ? "Ebben a hónapban egyelőre csend van, még nincs új tartalom."
+    : `Ebben a hónapban ${publishedThisMonth} poszt ment ki${topPlatform ? ` (legaktívabb csatorna: ${topPlatform})` : ""}, ${createdThisMonth} új tartalom készült.`;
   const insightTip = totalApproval > 0
     ? `Kezdd a ${totalApproval} jóváhagyásra váró tartalommal — az a leggyorsabb lépés előre.`
     : upcomingScheduled.length === 0

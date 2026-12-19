@@ -2,8 +2,8 @@
  * G2A Growth Engine – Hírlevél (newsletter) router
  *
  * Super_admin only. A regisztrációkor összegyűjtött `newsletterConsent: true`
- * feliratkozók (a leads táblában `company = "Hírlevél feliratkozó"` vagy
- * `source = "regisztráció"` sorok) kapnak tömeges emailt Resend-en át.
+ * feliratkozók (a `newsletter_subscribers` tábla, 0029) kapnak tömeges emailt
+ * Resend-en át.
  *
  * MVP-szintű kampány: subject + HTML body + opcionális plain text. Egyetlen
  * azonnali küldés (nincs ütemezés). Email-szinten dedup, hogy ugyanaz a cím
@@ -16,8 +16,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { superAdminProcedure, router } from "../_core/trpc";
 import { getDb } from "../db";
-import { leads } from "../../drizzle/schema";
-import { or, eq } from "drizzle-orm";
+import { newsletterSubscribers } from "../../drizzle/schema";
 import { sendNewsletterEmail } from "../email";
 import { NEWSLETTER_DISABLED_MESSAGE, isNewsletterEnabled } from "../featureFlags";
 
@@ -27,13 +26,12 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 async function getNewsletterSubscribers() {
   const db = await getDb();
   if (!db) return [];
-  // A regisztrációkor a register mutation a leads-be ír `source: "regisztráció"`
-  // sort. Tartalék: a régi/manuálisan importált címeket is olvassuk a
-  // "Hírlevél feliratkozó" company alapján.
-  const rows = await db
-    .select({ email: leads.email, contact: leads.contact, createdAt: leads.createdAt })
-    .from(leads)
-    .where(or(eq(leads.source, "regisztráció"), eq(leads.company, "Hírlevél feliratkozó")));
+  // A register mutation ír ide newsletterConsent esetén; a régi leads-beli
+  // feliratkozókat a 0029-es migráció másolta át.
+  const subscriberRows = await db
+    .select({ email: newsletterSubscribers.email, name: newsletterSubscribers.name, createdAt: newsletterSubscribers.createdAt })
+    .from(newsletterSubscribers);
+  const rows = subscriberRows.map(r => ({ email: r.email, contact: r.name ?? r.email, createdAt: r.createdAt }));
   // Email-szintű dedup — ha ugyanaz a cím többször regisztrált, csak egyszer küldünk.
   const seen = new Map<string, { email: string; contact: string; createdAt: Date | null }>();
   for (const r of rows) {
