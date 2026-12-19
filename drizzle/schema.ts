@@ -40,74 +40,21 @@ export const clientProfiles = mysqlTable("client_profiles", {
 export type ClientProfile = typeof clientProfiles.$inferSelect;
 export type InsertClientProfile = typeof clientProfiles.$inferInsert;
 
-// ─── Leads ────────────────────────────────────────────────────────────────────
+// ─── Hírlevél-feliratkozók ────────────────────────────────────────────────────
+// A regisztrációkor hírlevélre feliratkozók. Korábban a `leads` táblában éltek
+// (company = "Hírlevél feliratkozó"); a 0029-es migráció átmásolja őket ide,
+// majd a leads táblát törli (G0 takarítás). Nem profilhoz tartozó adat.
 
-export const leads = mysqlTable("leads", {
+export const newsletterSubscribers = mysqlTable("newsletter_subscribers", {
   id: varchar("id", { length: 64 }).primaryKey(),
-  profileId: varchar("profileId", { length: 64 }).notNull(),
-  company: varchar("company", { length: 255 }).notNull(),
-  contact: varchar("contact", { length: 255 }).notNull(),
-  email: varchar("email", { length: 320 }).notNull(),
-  phone: varchar("phone", { length: 50 }),
-  position: varchar("position", { length: 255 }),
-  industry: varchar("industry", { length: 255 }),
-  website: varchar("website", { length: 500 }),
-  source: varchar("source", { length: 100 }).default("manual"),
-  status: mysqlEnum("status", ["new", "researched", "email_draft", "approved", "sent", "replied", "meeting", "closed_won", "closed_lost"]).default("new").notNull(),
-  score: int("score").default(0),
-  notes: text("notes"),
-  tags: json("tags").$type<string[]>(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
-
-export type Lead = typeof leads.$inferSelect;
-export type InsertLead = typeof leads.$inferInsert;
-
-// ─── Outbound Emails ──────────────────────────────────────────────────────────
-
-export const outboundEmails = mysqlTable("outbound_emails", {
-  id: varchar("id", { length: 64 }).primaryKey(),
-  profileId: varchar("profileId", { length: 64 }).notNull(),
-  leadId: varchar("leadId", { length: 64 }),
-  to: varchar("to", { length: 320 }).notNull(),
-  toName: varchar("toName", { length: 255 }),
-  company: varchar("company", { length: 255 }),
-  subject: varchar("subject", { length: 500 }).notNull(),
-  body: text("body").notNull(),
-  status: mysqlEnum("status", ["draft", "approved", "sent", "opened", "replied", "bounced"]).default("draft").notNull(),
-  sentAt: timestamp("sentAt"),
-  openedAt: timestamp("openedAt"),
-  repliedAt: timestamp("repliedAt"),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
-
-export type OutboundEmail = typeof outboundEmails.$inferSelect;
-export type InsertOutboundEmail = typeof outboundEmails.$inferInsert;
-
-// ─── Inbound Emails ───────────────────────────────────────────────────────────
-
-export const inboundEmails = mysqlTable("inbound_emails", {
-  id: varchar("id", { length: 64 }).primaryKey(),
-  profileId: varchar("profileId", { length: 64 }).notNull(),
-  from: varchar("from", { length: 320 }).notNull(),
-  fromName: varchar("fromName", { length: 255 }),
-  company: varchar("company", { length: 255 }),
-  subject: varchar("subject", { length: 500 }).notNull(),
-  body: text("body").notNull(),
-  category: mysqlEnum("category", ["interested", "not_interested", "question", "meeting_request", "out_of_office", "unsubscribe", "other"]).default("other").notNull(),
-  read: boolean("read").default(false).notNull(),
-  relatedOutboundId: varchar("relatedOutboundId", { length: 64 }),
-  // IMAP-szinkronhoz: az INBOX-on belüli egyedi UID. NULL azoknál a rekordoknál,
-  // amiket manuálisan (test/seed) vagy nem-IMAP forrásból szúrtak be.
-  imapUid: varchar("imapUid", { length: 64 }),
-  receivedAt: timestamp("receivedAt").defaultNow().notNull(),
+  email: varchar("email", { length: 320 }).notNull().unique(),
+  name: varchar("name", { length: 255 }),
+  source: varchar("source", { length: 100 }).default("regisztráció"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
-export type InboundEmail = typeof inboundEmails.$inferSelect;
-export type InsertInboundEmail = typeof inboundEmails.$inferInsert;
+export type NewsletterSubscriber = typeof newsletterSubscribers.$inferSelect;
+export type InsertNewsletterSubscriber = typeof newsletterSubscribers.$inferInsert;
 
 // ─── Content Posts ────────────────────────────────────────────────────────────
 

@@ -57,7 +57,7 @@ A Growth Engine a Social Hub `/api/v1` API-jának kliense. A végpontok pontos l
 
 - [x] A Growth Engine Meta-appja nem megy App Review-ra; FB/IG/TikTok csatlakozás kikapcsolva kapcsolóval (a kód a G2 végéig marad)
 - [x] Manus-maradványok törlése: `manus` LLM-ág, OAuth-bridge `users` tábla, `.manus` mappák, `__manus__` asset
-- [ ] Leads/outbound táblák és halott útvonalak törlése migrációval
+- [x] Leads/outbound táblák és halott útvonalak törlése migrációval (2026-12-19: 0029, a hírlevél-feliratkozók a `newsletter_subscribers` táblába kerülnek)
 - [x] Landing: a „Sales” modul és az alá nem támasztott „10x” állítás levétele; árazási blokk elrejtése a pilotig
 - [x] README és fejlesztői dokumentáció frissítése a valós állapotra (Railway, Anthropic/OpenAI, Stripe kész)
 - [x] HeyGen-videó és hírlevél befagyasztása kapcsolóval

@@ -152,7 +152,7 @@ export default function ProjectsPage() {
               Projektek
             </h1>
             <p className="text-sm mt-0.5" style={{ color: "var(--qa-fg3)" }}>
-              Minden projekt egy izolált workspace – saját stratégiával, tartalommal és leadekkel.
+              Minden projekt külön munkatér, saját stratégiával, tartalommal és kampányokkal.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -421,7 +421,7 @@ function ProjectCard({ project, onEdit, onSetActive, onDelete, onOpen, onArchive
             <div className="grid grid-cols-3 gap-2">
               {[
                 { label: "Tartalom", value: progress.content.count },
-                { label: "Feliratkozó", value: progress.leads.count },
+                { label: "Stratégia", value: progress.strategy.count },
                 { label: "Kampány", value: progress.campaigns?.count ?? 0 },
               ].map((kpi) => (
                 <div key={kpi.label} className="rounded-lg p-2 text-center" style={{ background: "var(--qa-surface2)" }}>

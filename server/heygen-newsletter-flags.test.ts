@@ -152,7 +152,7 @@ describe("Hírlevél – kikapcsolt állapot", () => {
   beforeEach(() => { FEATURE_FLAGS.newsletter = false; });
 
   it("sendCampaign BAD_REQUEST-et ad, a feliratkozókat le sem kérdezi, e-mailt nem küld", async () => {
-    fake.rows = [{ email: "x@example.hu", contact: "X", createdAt: new Date() }];
+    fake.rows = [{ email: "x@example.hu", name: "X", createdAt: new Date() }];
     await expect(caller("super_admin").newsletter.sendCampaign(campaignInput))
       .rejects.toMatchObject({ code: "BAD_REQUEST", message: NEWSLETTER_DISABLED_MESSAGE });
     expect(getDb).not.toHaveBeenCalled();
@@ -165,7 +165,7 @@ describe("Hírlevél – kikapcsolt állapot", () => {
   });
 
   it("isEnabled false-t ad, a listSubscribers működik", async () => {
-    fake.rows = [{ email: "x@example.hu", contact: "X", createdAt: new Date() }];
+    fake.rows = [{ email: "x@example.hu", name: "X", createdAt: new Date() }];
     expect(await caller("super_admin").newsletter.isEnabled()).toEqual({ enabled: false });
     expect(await caller("super_admin").newsletter.listSubscribers()).toEqual([
       expect.objectContaining({ email: "x@example.hu", contact: "X" }),
@@ -181,7 +181,7 @@ describe("Hírlevél – bekapcsolt állapot (a régi viselkedés)", () => {
   beforeEach(() => { FEATURE_FLAGS.newsletter = true; });
 
   it("sendCampaign kiküldi a feliratkozóknak", async () => {
-    fake.rows = [{ email: "x@example.hu", contact: "X", createdAt: new Date() }];
+    fake.rows = [{ email: "x@example.hu", name: "X", createdAt: new Date() }];
     await expect(caller("super_admin").newsletter.sendCampaign(campaignInput))
       .resolves.toMatchObject({ total: 1, sent: 1, failed: 0 });
     expect(sendNewsletterEmail).toHaveBeenCalledTimes(1);

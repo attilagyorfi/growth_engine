@@ -3,7 +3,7 @@
  *
  * Több-projektes setup a super_admin felhasználónak: projekt CRUD,
  * onboarding indítás, archiválás, restore, és getProgress (cross-table
- * aggregát: onboarding/strategy/content/leads státusz egy projekthez).
+ * aggregát: onboarding/strategy/content/kampány státusz egy projekthez).
  *
  * Kivéve a `routers.ts`-ből a router-split refaktor 2. körében.
  */
@@ -13,7 +13,7 @@ import { TRPCError } from "@trpc/server";
 import { superAdminProcedure, router } from "../_core/trpc";
 import {
   upsertProfile,
-  getStrategyVersionsByProfile, getContentByProfile, getLeadsByProfile,
+  getStrategyVersionsByProfile, getContentByProfile,
   getOnboardingSession, getCampaignsByProfile,
 } from "../db";
 import {
@@ -125,14 +125,12 @@ export const projectsRouter = router({
           onboarding: { done: false, count: 0 },
           strategy: { done: false, count: 0, latest: null as null | { id: string; title: string; createdAt: Date | null } },
           content: { done: false, count: 0, upcoming: [] as Array<{ id: string; title: string; platform: string; scheduledAt: Date | null }> },
-          leads: { done: false, count: 0, latest: null as null | { id: string; company: string; contact: string; createdAt: Date | null } },
           campaigns: { done: false, count: 0 },
         };
       }
-      const [strategies, posts, leadsData, onboardingSession, campaignsData] = await Promise.all([
+      const [strategies, posts, onboardingSession, campaignsData] = await Promise.all([
         getStrategyVersionsByProfile(profileId),
         getContentByProfile(profileId),
-        getLeadsByProfile(profileId),
         getOnboardingSession(profileId),
         getCampaignsByProfile(profileId),
       ]);
@@ -141,7 +139,6 @@ export const projectsRouter = router({
         .filter(p => p.scheduledAt && new Date(p.scheduledAt) >= new Date())
         .slice(0, 3)
         .map(p => ({ id: p.id, title: p.title, platform: p.platform, scheduledAt: p.scheduledAt ?? null }));
-      const latestLead = leadsData[0] ?? null;
       const onboardingCurrentStep = onboardingSession?.currentStep ?? 1;
       const ONBOARDING_TOTAL_STEPS = 6;
       const onboardingCompleted = onboardingSession?.status === "completed";
@@ -162,11 +159,6 @@ export const projectsRouter = router({
           done: posts.length > 0,
           count: posts.length,
           upcoming: upcomingPosts,
-        },
-        leads: {
-          done: leadsData.length > 0,
-          count: leadsData.length,
-          latest: latestLead ? { id: latestLead.id, company: latestLead.company, contact: latestLead.contact, createdAt: latestLead.createdAt ?? null } : null,
         },
         campaigns: {
           done: campaignsData.length > 0,

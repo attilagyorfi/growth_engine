@@ -78,17 +78,6 @@ function buildSteps(tour: any): any[] {
       scrollTo: false,
     },
     {
-      id: "sales",
-      attachTo: { element: "a[href='/ertekesites']", on: "right" },
-      title: "Értékesítés",
-      text: "Kövesd nyomon a leadeket és az e-mail kampányokat. Az AI automatikusan generál személyre szabott hideg e-maileket.",
-      buttons: [
-        btn("← Vissza", () => tour.back(), true),
-        btn("Következő →", () => tour.next()),
-      ],
-      scrollTo: false,
-    },
-    {
       id: "settings",
       attachTo: { element: "a[href='/beallitasok']", on: "right" },
       title: "Beállítások",

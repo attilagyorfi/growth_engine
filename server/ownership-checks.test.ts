@@ -44,25 +44,8 @@ function createContext(appUserOverrides: Partial<AppUser> = {}): TrpcContext {
 
 const FOREIGN_ID = "id-from-another-profile";
 
-describe("Ownership checks – Leads", () => {
-  it("leads.update fetches the lead before mutating (NOT_FOUND when absent)", async () => {
-    const caller = appRouter.createCaller(createContext());
-    await expect(
-      caller.leads.update({ id: FOREIGN_ID, status: "closed_won" })
-    ).rejects.toThrowError(/nem található|NOT_FOUND/i);
-  });
-
-  it("leads.delete fetches the lead before deleting (NOT_FOUND when absent)", async () => {
-    const caller = appRouter.createCaller(createContext());
-    await expect(
-      caller.leads.delete({ id: FOREIGN_ID })
-    ).rejects.toThrowError(/nem található|NOT_FOUND/i);
-  });
-});
-
-// Az inbound/outbound (értékesítési email) modul megszűnt — a hozzá tartozó
-// ownership-tesztek eltávolítva, mert a végpontok (outbound.*, inbound.*) már
-// nem léteznek. A többi entitás ownership-ellenőrzése lentebb marad.
+// Az értékesítési modul (leads.*, outbound.*, inbound.*) megszűnt — a hozzá
+// tartozó ownership-tesztek eltávolítva, mert a végpontok már nem léteznek. A többi entitás ownership-ellenőrzése lentebb marad.
 
 describe("Ownership checks – Content posts", () => {
   it("content.update fetches before mutating (was vulnerable: anyone could update any post)", async () => {

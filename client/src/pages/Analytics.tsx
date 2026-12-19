@@ -1,7 +1,7 @@
 /**
  * G2A Growth Engine – Analytics Page
  * Design: "Dark Ops Dashboard"
- * Features: real data from leads + content, empty states, recharts
+ * Features: real data from content, empty states, recharts
  */
 
 import DashboardLayout from "@/components/DashboardLayout";
@@ -14,7 +14,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import {
-  TrendingUp, Users, Layers, BarChart2,
+  TrendingUp, Layers, BarChart2,
   Target, Zap, ArrowRight, LayoutGrid, Radio, Filter,
 } from "lucide-react";
 import { useLocation } from "wouter";
@@ -40,15 +40,6 @@ const PLATFORM_COLORS: Record<string, string> = {
   instagram: "oklch(0.65 0.2 320)",
   twitter: "oklch(0.65 0.15 200)",
   tiktok: green,
-};
-
-const STATUS_COLORS: Record<string, string> = {
-  new: blue,
-  contacted: amber,
-  replied: green,
-  meeting: "oklch(0.65 0.2 280)",
-  closed_won: green,
-  closed_lost: red,
 };
 
 // Fülek: Áttekintés (belső adat) / Csatornák (#15) / Konverzió (#16).
@@ -118,34 +109,16 @@ export default function Analytics() {
   const subscription = useSubscription();
   const [tab, setTab] = useState<AnalyticsTab>("overview");
 
-  const { data: leads = [], isLoading: leadsLoading } = trpc.leads.list.useQuery(
-    { profileId: activeProfile.id },
-    { enabled: !!activeProfile.id }
-  );
-
   const { data: contentItems = [], isLoading: contentLoading } = trpc.content.list.useQuery(
     { profileId: activeProfile.id },
     { enabled: !!activeProfile.id }
   );
 
-  // Az értékesítés-modul (outbound) törölve — minden email-statisztika
-  // alul üres helyettesítőre lett cserélve, az "Email Analytics" kártya
-  // pedig el lett távolítva.
-  const outboundEmails: any[] = [];
-  const isLoading = leadsLoading || contentLoading;
-  const hasAnyData = leads.length > 0 || contentItems.length > 0;
+  // Az értékesítés-modul (leads, outbound) törölve (G0) — az analitika a tartalmakra épül.
+  const isLoading = contentLoading;
+  const hasAnyData = contentItems.length > 0;
 
   // ─── Derived analytics ────────────────────────────────────────────────────────
-
-  const leadsByStatus = useMemo(() => {
-    const counts: Record<string, number> = {};
-    leads.forEach(l => { counts[l.status] = (counts[l.status] ?? 0) + 1; });
-    return Object.entries(counts).map(([status, count]) => ({
-      name: status === "new" ? "Új" : status === "contacted" ? "Megkeresett" : status === "replied" ? "Válaszolt" : status === "meeting" ? "Meeting" : status === "closed_won" ? "Megnyert" : "Elveszett",
-      value: count,
-      color: STATUS_COLORS[status] ?? blue,
-    }));
-  }, [leads]);
 
   const contentByPlatform = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -168,8 +141,6 @@ export default function Analytics() {
     ].filter(s => s.value > 0);
   }, [contentItems]);
 
-  const wonLeads = leads.filter(l => l.status === "closed_won").length;
-  const conversionRate = leads.length > 0 ? Math.round((wonLeads / leads.length) * 100) : 0;
   const publishedContent = contentItems.filter(c => c.status === "published").length;
   const scheduledContent = contentItems.filter(c => c.status === "scheduled").length;
 
@@ -177,29 +148,21 @@ export default function Analytics() {
 
   // Monthly trend: last 6 months
   const monthlyTrend = useMemo(() => {
-    const months: { month: string; leads: number; tartalom: number; emailek: number }[] = [];
+    const months: { month: string; tartalom: number }[] = [];
     const now = new Date();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const label = d.toLocaleDateString("hu-HU", { month: "short" });
       const monthStart = d.getTime();
       const monthEnd = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59).getTime();
-      const leadsInMonth = leads.filter(l => {
-        const t = l.createdAt ? new Date(l.createdAt).getTime() : 0;
-        return t >= monthStart && t <= monthEnd;
-      }).length;
       const contentInMonth = contentItems.filter(c => {
         const t = c.createdAt ? new Date(c.createdAt).getTime() : 0;
         return t >= monthStart && t <= monthEnd;
       }).length;
-      const emailsInMonth = (outboundEmails as any[]).filter(e => {
-        const t = e.createdAt ? new Date(e.createdAt).getTime() : 0;
-        return t >= monthStart && t <= monthEnd;
-      }).length;
-      months.push({ month: label, leads: leadsInMonth, tartalom: contentInMonth, emailek: emailsInMonth });
+      months.push({ month: label, tartalom: contentInMonth });
     }
     return months;
-  }, [leads, contentItems, outboundEmails]);
+  }, [contentItems]);
 
   // Feature gate: Analytics requires Starter plan or above
   if (!subscription.canUseAnalytics) {
@@ -209,7 +172,7 @@ export default function Analytics() {
           <UpgradePrompt
             feature="Analytics modul"
             requiredPlan="starter"
-            description="Az analytics modul Starter csomagtól érhető el. Kövesd nyomon a lead-ek, tartalmak és email kampányok teljesítményét valós idejű grafikonokkal."
+            description="Az analytics modul Starter csomagtól érhető el. Kövesd nyomon a tartalmaid teljesítményét grafikonokon."
           />
         </div>
       </DashboardLayout>
@@ -221,11 +184,12 @@ export default function Analytics() {
       toast.warning("Az export Starter csomagtól érhető el. Frissítsd az előfizetésed a Beállítások menüben.");
       return;
     }
-    // Build CSV from leads
-    const rows = [["Név", "Cég", "Státusz", "Email", "Létrehozva"],
-      ...leads.map(l => [l.contact ?? "", l.company ?? "", l.status ?? "", l.email ?? "", new Date(l.createdAt).toLocaleDateString("hu-HU")])
+    // CSV a tartalmakból (a leads-export a leads tábla törlésével megszűnt).
+    const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["Cím", "Platform", "Státusz", "Létrehozva"],
+      ...contentItems.map(c => [c.title ?? "", c.platform ?? "", c.status ?? "", c.createdAt ? new Date(c.createdAt).toLocaleDateString("hu-HU") : ""])
     ];
-    const csv = rows.map(r => r.join(",")).join("\n");
+    const csv = rows.map(r => r.map(cell).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = "analytics-export.csv"; a.click();
@@ -267,13 +231,12 @@ export default function Analytics() {
 
         {/* Stat Cards */}
         <motion.div
-          className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-4"
           initial="hidden"
           animate="visible"
           variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.08 } } }}
         >
           {[
-            { icon: Users, label: "Feliratkozók", value: String(leads.length), sub: leads.length > 0 ? "hírlevél" : "Még nincs feliratkozó", color: blue },
             { icon: Layers, label: "Tartalmak", value: String(contentItems.length), sub: contentItems.length > 0 ? "összesen" : "Még nincs tartalom", color: amber },
             { icon: Target, label: "Publikált", value: String(publishedContent), sub: contentItems.length > 0 ? `${Math.round((publishedContent / contentItems.length) * 100)}% arány` : "—", color: green },
             { icon: BarChart2, label: "Ütemezett", value: String(scheduledContent), sub: scheduledContent > 0 ? "következő posztok" : "Nincs ütemezve", color: blue },
@@ -290,70 +253,10 @@ export default function Analytics() {
             <EmptyState
               icon={BarChart2}
               title="Még nincs elegendő adat az analitikához"
-              description="A hírlevél-feliratkozók és a Tartalom Stúdióban létrehozott tartalmak alapján jelennek meg itt a teljesítmény-adatok."
+              description="A Tartalom Stúdióban létrehozott tartalmaid alapján jelennek meg itt a számok."
               actionLabel="Tartalom létrehozása"
               onAction={() => navigate("/tartalom-studio")}
             />
-          </div>
-        )}
-
-        {/* Lead Analytics */}
-        {(isLoading || leads.length > 0) && (
-          <div className="rounded-2xl p-5" style={{ background: cardBg, border }}>
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${blue.replace(")", " / 15%)")}`, color: blue }}>
-                <Users size={15} />
-              </div>
-              <div>
-                <p className="text-sm font-bold" style={{ fontFamily: "var(--font-heading)", color: textPrimary }}>Lead Tölcsér</p>
-                <p className="text-xs" style={{ color: textMuted }}>Leadek státusz szerint</p>
-              </div>
-            </div>
-
-            {isLoading ? (
-              <div className="h-48 flex items-center justify-center">
-                <div className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: blue, borderTopColor: "transparent" }} />
-              </div>
-            ) : leads.length === 0 ? (
-              <EmptyState
-                icon={Users}
-                title="Még nincs feliratkozó"
-                description="A regisztrált hírlevél-feliratkozók itt jelennek meg, státusz szerint csoportosítva."
-              />
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div>
-                  <ResponsiveContainer width="100%" height={200}>
-                    <BarChart data={leadsByStatus} barSize={28}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--qa-border)" vertical={false} />
-                      <XAxis dataKey="name" tick={{ fill: textMuted, fontSize: 11 }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fill: textMuted, fontSize: 11 }} axisLine={false} tickLine={false} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Bar dataKey="value" name="Leadek" radius={[4, 4, 0, 0]}>
-                        {leadsByStatus.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="space-y-2">
-                  {leadsByStatus.map(item => (
-                    <div key={item.name} className="flex items-center justify-between px-3 py-2 rounded-lg" style={{ background: "var(--qa-surface2)" }}>
-                      <div className="flex items-center gap-2">
-                        <div className="w-2.5 h-2.5 rounded-full" style={{ background: item.color }} />
-                        <span className="text-xs font-medium" style={{ color: textPrimary }}>{item.name}</span>
-                      </div>
-                      <span className="text-xs font-bold" style={{ color: item.color }}>{item.value}</span>
-                    </div>
-                  ))}
-                  <div className="flex items-center justify-between px-3 py-2 rounded-lg mt-2" style={{ background: `${green.replace(")", " / 10%)")}`, border: `1px solid ${green.replace(")", " / 20%)")}` }}>
-                    <span className="text-xs font-semibold" style={{ color: green }}>Konverzió</span>
-                    <span className="text-sm font-bold" style={{ color: green }}>{conversionRate}%</span>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -472,7 +375,7 @@ export default function Analytics() {
         )}
 
         {/* Monthly Trend Chart */}
-        {(isLoading || leads.length > 0 || contentItems.length > 0 || (outboundEmails as any[]).length > 0) && (
+        {(isLoading || contentItems.length > 0) && (
           <div className="rounded-2xl p-5" style={{ background: cardBg, border }}>
             <div className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${blue.replace(")", " / 15%)")}`, color: blue }}>
@@ -480,7 +383,7 @@ export default function Analytics() {
               </div>
               <div>
                 <p className="text-sm font-bold" style={{ fontFamily: "var(--font-heading)", color: textPrimary }}>Havi trend</p>
-                <p className="text-xs" style={{ color: textMuted }}>Feliratkozók és tartalmak az elmúlt 6 hónapban</p>
+                <p className="text-xs" style={{ color: textMuted }}>Tartalmak az elmúlt 6 hónapban</p>
               </div>
             </div>
             {isLoading ? (
@@ -494,13 +397,12 @@ export default function Analytics() {
                   <XAxis dataKey="month" tick={{ fill: textMuted, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: textMuted, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="leads" name="Feliratkozók" fill={blue} radius={[3, 3, 0, 0]} />
                   <Bar dataKey="tartalom" name="Tartalom" fill={amber} radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
             <div className="flex items-center gap-4 mt-3">
-              {[{ color: blue, label: "Feliratkozók" }, { color: amber, label: "Tartalom" }].map(({ color, label }) => (
+              {[{ color: amber, label: "Tartalom" }].map(({ color, label }) => (
                 <div key={label} className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-sm" style={{ background: color }} />
                   <span className="text-xs" style={{ color: textMuted }}>{label}</span>

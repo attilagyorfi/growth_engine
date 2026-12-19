@@ -4,16 +4,12 @@ import { nanoid } from "nanoid";
 import mysql from "mysql2/promise";
 import {
   clientProfiles, InsertClientProfile,
-  leads, InsertLead,
-  outboundEmails, InsertOutboundEmail,
-  inboundEmails, InsertInboundEmail,
   contentPosts, InsertContentPost,
   strategies, InsertStrategy,
   emailIntegrations, InsertEmailIntegration,
   contentIdeas, InsertContentIdea,
   appUsers,
 } from "../drizzle/schema";
-import type { InboundEmail } from "../drizzle/schema";
 import { encryptToken } from './_core/tokenCrypto';
 import { SOCIAL_METRIC_PLATFORMS } from "./reports/connectors";
 
@@ -171,7 +167,7 @@ export async function setProfileExternalRef(
 // A profilhoz tartozó (profileId-vel rendelkező) táblák — mind törlődik a profillal.
 // Exportált, hogy a teszt ellenőrizhesse: minden profileId-s tábla le van fedve.
 export const PROFILE_OWNED_TABLES = [
-  "leads", "outboundEmails", "inboundEmails", "contentPosts", "strategies",
+  "contentPosts", "strategies",
   "emailIntegrations", "onboardingSessions", "onboardingAnswers", "uploadedBrandAssets",
   "companyIntelligence", "competitorProfiles", "targetPersonas", "strategyTasks",
   "contentCalendarItems", "contentFeedback", "socialTokens", "publishingLogs",
@@ -219,109 +215,6 @@ export async function deleteProfile(id: string) {
     // 4) Végül maga a profil.
     await tx.delete(clientProfiles).where(eq(clientProfiles.id, id));
   });
-}
-
-// ─── Leads ────────────────────────────────────────────────────────────────────
-
-export async function getLeadsByProfile(profileId: string) {
-  const db = await getDb();
-  if (!db) return [];
-  return db.select().from(leads).where(eq(leads.profileId, profileId)).orderBy(desc(leads.createdAt));
-}
-
-export async function getLeadById(id: string) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const result = await db.select().from(leads).where(eq(leads.id, id)).limit(1);
-  return result[0];
-}
-
-export async function createLead(lead: InsertLead) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.insert(leads).values(lead);
-  return getLeadById(lead.id);
-}
-
-export async function updateLead(id: string, updates: Partial<InsertLead>) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.update(leads).set(updates).where(eq(leads.id, id));
-  return getLeadById(id);
-}
-
-export async function deleteLead(id: string) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.delete(leads).where(eq(leads.id, id));
-}
-
-// ─── Outbound Emails ──────────────────────────────────────────────────────────
-
-export async function getOutboundByProfile(profileId: string) {
-  const db = await getDb();
-  if (!db) return [];
-  return db.select().from(outboundEmails).where(eq(outboundEmails.profileId, profileId)).orderBy(desc(outboundEmails.createdAt));
-}
-
-export async function getOutboundById(id: string) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const result = await db.select().from(outboundEmails).where(eq(outboundEmails.id, id)).limit(1);
-  return result[0];
-}
-
-export async function createOutbound(email: InsertOutboundEmail) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.insert(outboundEmails).values(email);
-  return getOutboundById(email.id);
-}
-
-export async function updateOutbound(id: string, updates: Partial<InsertOutboundEmail>) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.update(outboundEmails).set(updates).where(eq(outboundEmails.id, id));
-  return getOutboundById(id);
-}
-
-export async function deleteOutbound(id: string) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.delete(outboundEmails).where(eq(outboundEmails.id, id));
-}
-
-// ─── Inbound Emails ───────────────────────────────────────────────────────────
-
-export async function getInboundByProfile(profileId: string) {
-  const db = await getDb();
-  if (!db) return [];
-  return db.select().from(inboundEmails).where(eq(inboundEmails.profileId, profileId)).orderBy(desc(inboundEmails.receivedAt));
-}
-
-export async function createInbound(email: InsertInboundEmail) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.insert(inboundEmails).values(email);
-}
-
-export async function getInboundById(id: string) {
-  const db = await getDb();
-  if (!db) return undefined;
-  const result = await db.select().from(inboundEmails).where(eq(inboundEmails.id, id)).limit(1);
-  return result[0];
-}
-
-export async function markInboundRead(id: string) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.update(inboundEmails).set({ read: true }).where(eq(inboundEmails.id, id));
-}
-
-export async function updateInboundCategory(id: string, category: InboundEmail["category"]) {
-  const db = await getDb();
-  if (!db) throw new Error("DB not available");
-  await db.update(inboundEmails).set({ category }).where(eq(inboundEmails.id, id));
 }
 
 // ─── Content Posts ────────────────────────────────────────────────────────────
