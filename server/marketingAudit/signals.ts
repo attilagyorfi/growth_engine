@@ -311,7 +311,11 @@ export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): Mar
     for (const t of Array.isArray(node.telephone) ? node.telephone : [node.telephone]) addPhone(t);
     for (const e of Array.isArray(node.email) ? node.email : [node.email]) addEmail(e);
   }
-  for (const m of visibleText.match(PHONE_IN_TEXT) ?? []) addPhone(m);
+  // A cégjegyzékszám (pl. „Cg.: 06-09-012345”, Szegedi Törvényszék) nem telefonszám.
+  const phoneText = visibleText
+    .replace(/(c[eé]gjegyz[eé]ksz[aá]m|cg\.?)\s*:?\s*\d{2}[ -]\d{2}[ -]\d{6}/gi, " ")
+    .replace(/\b\d{2}-\d{2}-\d{6}\b/g, " ");
+  for (const m of phoneText.match(PHONE_IN_TEXT) ?? []) addPhone(m);
   for (const token of visibleText.split(" ")) {
     if (token.length > 254 || !token.includes("@")) continue;
     const m = token.match(EMAIL_TOKEN);
@@ -337,9 +341,16 @@ export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): Mar
   // ── Bizalmi elemek ──────────────────────────────────────────────────
   const reviewNode = jsonLd.find(n => hasType(n, "AggregateRating")) ?? null;
   const hasReviewSchema = !!reviewNode || jsonLd.some(n => hasType(n, "Review"));
+  // Üres értékelésblokk (WooCommerce: „Értékelések (0)”, „Még nincsenek értékelések.”) nem bizalmi elem.
+  const noReviews = $(".woocommerce-noreviews").length > 0 || /nincs(enek)? (meg )?(egy )?ertekeles|nincs(enek)? (meg )?velemeny/.test(fold(visibleText));
   const trustSource = fold([
-    $("h1, h2, h3").map((_i: number, el: any) => $(el).text()).get().join(" "),
-    $("a").map((_i: number, el: any) => $(el).text()).get().join(" "),
+    $("h1, h2, h3").toArray()
+      .filter((el: any) => !(noReviews && $(el).hasClass("woocommerce-Reviews-title")))
+      .map((el: any) => $(el).text()).join(" "),
+    $("a").toArray()
+      .map((el: any) => $(el).text())
+      .filter((t: string) => !/\(\s*0\s*\)/.test(t))
+      .join(" "),
   ].join(" "));
   const keywords = TRUST_WORDS.filter(([, re]) => re.test(trustSource)).map(([label]) => label);
 
@@ -387,6 +398,18 @@ export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): Mar
     },
     legal,
   };
+}
+
+const EMPTY_MARKETING: MarketingSignals = {
+  ctas: [], hasEarlyCta: false, forms: [],
+  contact: { phones: [], emails: [], address: null },
+  trust: { hasReviewSchema: false, ratingValue: null, reviewCount: null, quoteCount: 0, keywords: [] },
+  legal: { privacy: null, terms: null, imprint: null, cookiePolicy: null, hasCookieNotice: false },
+};
+
+/** A futó SEO-auditot egy szokatlan oldal (pl. nagyon mély DOM) miatti hiba se vigye el. */
+function safeMarketingSignals($: cheerio.CheerioAPI, origin: string): MarketingSignals {
+  try { return extractMarketingSignals($, origin); } catch { return structuredClone(EMPTY_MARKETING); }
 }
 
 export function extractSignals(html: string, url: string): ExtractedSignals {
@@ -442,6 +465,6 @@ export function extractSignals(html: string, url: string): ExtractedSignals {
     externalLinks: links.filter(l => !l.isInternal).length,
     totalImages,
     imagesWithoutAlt,
-    marketing: extractMarketingSignals($, origin),
+    marketing: safeMarketingSignals($, origin),
   };
 }

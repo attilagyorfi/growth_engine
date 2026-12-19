@@ -337,6 +337,18 @@ describe("marketing-audit 3/7: szélső esetek", () => {
     expect(m('<body><form><input name="email" aria-label="E-mail"><button aria-label="Feliratkozás"><svg></svg></button></form></body>').forms[0].submitText).toBe("Feliratkozás");
   });
 
+  it("üres WooCommerce-értékelésblokk nem bizalmi kulcsszó, a valódi igen", () => {
+    const empty = m('<body><a href="#tab-reviews">Értékelések (0)</a><div id="reviews"><h2 class="woocommerce-Reviews-title">Értékelések</h2><p class="woocommerce-noreviews">Még nincsenek értékelések.</p></div></body>');
+    expect(empty.trust.keywords).toEqual([]);
+    const real = m('<body><a href="#tab-reviews">Értékelések (3)</a><div id="reviews"><h2 class="woocommerce-Reviews-title">3 értékelés erre a termékre</h2></div></body>');
+    expect(real.trust.keywords).toEqual(["értékelések"]);
+  });
+
+  it("a cégjegyzékszám nem telefonszám, a 06-os valódi szám igen", () => {
+    expect(m("<body><p>Cg.: 06-09-012345 · Cégjegyzékszám: 06 09 012345 · 01-09-123456</p></body>").contact.phones).toEqual([]);
+    expect(m("<body><p>Cg.: 06-09-012345, telefon: 06 1 555 0100</p></body>").contact.phones).toEqual(["+3615550100"]);
+  });
+
   it("az <address> elem szövegét veszi postacímnek", () => {
     expect(m("<body><address>Pécs,\n  Király utca 5.</address></body>").contact.address).toBe("Pécs, Király utca 5.");
   });
