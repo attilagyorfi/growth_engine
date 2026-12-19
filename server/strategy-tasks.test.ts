@@ -115,3 +115,16 @@ describe("Strategy Tasks – updateTaskStatus", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("Strategy Tasks – taskProgress", () => {
+  it("adatbázis nélkül üres választ ad a saját profilra", async () => {
+    const caller = appRouter.createCaller(createContext({ profileId: "profile-1" }));
+    await expect(caller.strategyVersions.taskProgress({ profileId: "profile-1" })).resolves.toEqual({});
+  });
+
+  it("idegen profilt elutasít", async () => {
+    const caller = appRouter.createCaller(createContext({ profileId: "profile-1" }));
+    await expect(caller.strategyVersions.taskProgress({ profileId: "profile-other" }))
+      .rejects.toThrowError(/jogosultság|FORBIDDEN/i);
+  });
+});

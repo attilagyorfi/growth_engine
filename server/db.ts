@@ -332,6 +332,16 @@ export async function getContentByProfile(profileId: string) {
   return db.select().from(contentPosts).where(eq(contentPosts.profileId, profileId)).orderBy(desc(contentPosts.createdAt));
 }
 
+/** A profil `since` óta megjelent posztjai (platform és megjelenés ideje), a publikálási célokhoz. */
+export async function getPublishedPostsSince(profileId: string, since: Date): Promise<{ platform: string; publishedAt: Date }[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select({ platform: contentPosts.platform, publishedAt: contentPosts.publishedAt })
+    .from(contentPosts)
+    .where(and(eq(contentPosts.profileId, profileId), eq(contentPosts.status, "published"), gte(contentPosts.publishedAt, since)));
+  return rows.flatMap((r) => (r.publishedAt ? [{ platform: r.platform, publishedAt: r.publishedAt }] : []));
+}
+
 export async function getContentById(id: string) {
   const db = await getDb();
   if (!db) return undefined;
