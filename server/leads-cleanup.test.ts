@@ -27,6 +27,7 @@ describe("0029_drop_leads migráció", () => {
 
   it("csak a hírlevél-feliratkozókat másolja", () => {
     expect(statements[1]).toMatch(/FROM `leads`/);
+    expect(statements[1]).toMatch(/LOWER\(TRIM\(`email`\)\)/);
     expect(statements[1]).toMatch(/`source` = 'regisztráció' OR `company` = 'Hírlevél feliratkozó'/);
   });
 

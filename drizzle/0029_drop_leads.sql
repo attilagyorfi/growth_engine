@@ -2,8 +2,9 @@
 -- (a) newsletter_subscribers: új tábla a regisztrációkor hírlevélre feliratkozóknak
 --     (e-mail címenként egy sor).
 -- (b) A meglévő feliratkozók átmásolása a leads táblából (source = 'regisztráció'
---     vagy company = 'Hírlevél feliratkozó'). Az INSERT IGNORE az egyedi e-mail miatt
---     címenként a legkorábbi sort tartja meg.
+--     vagy company = 'Hírlevél feliratkozó'). Az e-mail kisbetűsítve kerül át (az új
+--     regisztráció is így ír); az INSERT IGNORE az egyedi e-mail miatt címenként a
+--     legkorábbi sort tartja meg.
 -- (c) A leads tábla törlése. Az outbound_emails és inbound_emails már a 0016-ban törlődött.
 --
 -- A migrate-db.mjs minden indulásnál minden fájlt újrafuttat. A 0001 ilyenkor üresen
@@ -12,7 +13,8 @@
 -- áll meg, a migrate-db.mjs a fájl további utasításait nem futtatja, így a DROP sem fut le.
 --
 -- VISSZAFORDÍTHATATLAN: a nem-hírlevél leadek (kézzel felvett CRM-sorok) törlődnek.
--- Élesítés előtt mentés: mysqldump <db> leads > leads_backup.sql
+-- Merge (= élesítés) előtt mentés az adatbázison belül, lásd a PR leírását:
+-- CREATE TABLE leads_backup_20261219 LIKE leads; INSERT INTO leads_backup_20261219 SELECT * FROM leads;
 CREATE TABLE IF NOT EXISTS `newsletter_subscribers` (
 	`id` varchar(64) NOT NULL,
 	`email` varchar(320) NOT NULL,
@@ -24,7 +26,7 @@ CREATE TABLE IF NOT EXISTS `newsletter_subscribers` (
 );
 --> statement-breakpoint
 INSERT IGNORE INTO `newsletter_subscribers` (`id`, `email`, `name`, `source`, `createdAt`)
-SELECT `id`, `email`, `contact`, `source`, `createdAt` FROM `leads`
+SELECT `id`, LOWER(TRIM(`email`)), `contact`, `source`, `createdAt` FROM `leads`
 WHERE `source` = 'regisztráció' OR `company` = 'Hírlevél feliratkozó'
 ORDER BY `createdAt` ASC;
 --> statement-breakpoint

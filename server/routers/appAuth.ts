@@ -140,7 +140,10 @@ export const appAuthRouter = router({
             name: input.name ?? null,
             source: "regisztráció",
           }).onDuplicateKeyUpdate({ set: { email: input.email.toLowerCase() } });
-        } catch { /* non-fatal */ }
+        } catch (err) {
+          // Nem állítja meg a regisztrációt, de látszódjon a logban.
+          console.warn("[appAuth.register] hírlevél-feliratkozó mentése sikertelen:", (err as Error)?.message);
+        }
       }
 
       const appUrl = process.env.APP_URL || "https://growthengine-production.up.railway.app";

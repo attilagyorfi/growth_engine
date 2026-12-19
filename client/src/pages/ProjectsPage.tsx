@@ -152,7 +152,7 @@ export default function ProjectsPage() {
               Projektek
             </h1>
             <p className="text-sm mt-0.5" style={{ color: "var(--qa-fg3)" }}>
-              Minden projekt egy izolált workspace – saját stratégiával, tartalommal és kampányokkal.
+              Minden projekt külön munkatér, saját stratégiával, tartalommal és kampányokkal.
             </p>
           </div>
           <div className="flex items-center gap-2">
