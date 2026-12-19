@@ -24,6 +24,7 @@ import { invokeLLM } from "../_core/llm";
 import { ENV } from "../_core/env";
 import { checkAiUsageLimit, recordAiUsage, aiLimitError } from "../authDb";
 import * as cheerio from "cheerio";
+import { extractSignals } from "../marketingAudit/signals";
 
 // ─── PageSpeed Insights ───────────────────────────────────────────────────
 
@@ -170,47 +171,12 @@ export const seoRouter = router({
       const db = await getDb();
       await db!.insert(seoAudits).values({ id, profileId: input.profileId, url: input.url, status: "running" });
       const html = main.html;
-      const hasHttps = input.url.startsWith("https://");
-      const $ = html ? cheerio.load(html) : cheerio.load("");
-
-      const title = $("title").first().text().trim() || null;
-      const description = $('meta[name="description"]').attr("content")?.trim() || null;
-      const ogTitle = $('meta[property="og:title"]').attr("content")?.trim() || null;
-      const ogDescription = $('meta[property="og:description"]').attr("content")?.trim() || null;
-      const ogImage = $('meta[property="og:image"]').attr("content")?.trim() || null;
-      const canonical = $('link[rel="canonical"]').attr("href")?.trim() || null;
-      const robots = $('meta[name="robots"]').attr("content")?.trim() || null;
-      const langAttr = $("html").attr("lang") || null;
-      const hasViewport = $('meta[name="viewport"]').length > 0;
-      const hasCharset = $("meta[charset], meta[http-equiv='Content-Type']").length > 0;
-      const hasFavicon = $('link[rel="icon"], link[rel="shortcut icon"]').length > 0;
-      const hasStructuredData = $('script[type="application/ld+json"]').length > 0;
-
-      const h1Texts = $("h1").map((_i: number, el: any) => $(el).text().trim()).get().slice(0, 5);
-      const h2Texts = $("h2").map((_i: number, el: any) => $(el).text().trim()).get().slice(0, 8);
-      const h3Count = $("h3").length;
-
-      const bodyText = $("body").text().replace(/\s+/g, " ").trim();
-      const wordCount = bodyText ? bodyText.split(" ").length : 0;
-
-      // Linkek osztályozása
-      const allLinks: { href: string; absolute: string; isInternal: boolean }[] = [];
-      const origin = (() => { try { return new URL(input.url).origin; } catch { return ""; } })();
-      $("a[href]").each((_i: number, el: any) => {
-        const href = ($(el).attr("href") ?? "").trim();
-        if (!href || href.startsWith("#") || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
-        let absolute = href;
-        try { absolute = new URL(href, input.url).toString(); } catch { return; }
-        const isInternal = origin ? absolute.startsWith(origin) : false;
-        allLinks.push({ href, absolute, isInternal });
-      });
-      const internalLinks = allLinks.filter(l => l.isInternal).length;
-      const externalLinks = allLinks.filter(l => !l.isInternal).length;
-
-      // Képek alt szöveg
-      const images = $("img");
-      const totalImages = images.length;
-      const imagesWithoutAlt = images.filter((_i: number, el: any) => !($(el).attr("alt") ?? "").trim()).length;
+      const signals = extractSignals(html, input.url);
+      const { hasHttps, origin, wordCount, internalLinks, externalLinks, totalImages, imagesWithoutAlt } = signals;
+      const allLinks = signals.links;
+      const { title, description, ogTitle, ogDescription, ogImage, canonical, robots } = signals.meta;
+      const { langAttr, hasViewport, hasCharset, hasFavicon, hasStructuredData } = signals.technical;
+      const { h1Texts, h2Texts, h3Count } = signals.headings;
 
       // ── 2. Sitemap + robots.txt párhuzamosan ──────────────────────────
       let hasSitemap = false, hasRobotsTxt = false;
@@ -276,7 +242,7 @@ export const seoRouter = router({
       if (imagesWithoutAlt > 0) issues.push({ severity: "warning", category: "Akadálymentesség", title: `${imagesWithoutAlt} kép alt szöveg nélkül`, description: `${totalImages} képből ${imagesWithoutAlt} nem tartalmaz alt attribútumot.`, recommendation: "Minden képhez adj leíró alt szöveget a keresőoptimalizálás és akadálymentesség érdekében." });
       if (!canonical) issues.push({ severity: "info", category: "Meta", title: "Hiányzó canonical URL", description: "Nincs canonical link tag.", recommendation: "Add hozzá a canonical URL-t a duplikált tartalom elkerülése érdekében." });
       if (!langAttr) issues.push({ severity: "info", category: "Technikai", title: "Hiányzó lang attribútum", description: "A HTML tag nem tartalmaz lang attribútumot.", recommendation: "Add hozzá a lang attribútumot, pl. lang='hu'." });
-      const jsRendered = looksJsRendered({ hasAppRoot: $("#root, #app, #__next, #__nuxt, [data-reactroot]").length > 0, wordCount, linkCount: allLinks.length });
+      const jsRendered = looksJsRendered({ hasAppRoot: signals.technical.hasAppRoot, wordCount, linkCount: allLinks.length });
       if (jsRendered) {
         issues.push({ severity: "critical", category: "Indexelhetőség", title: "A tartalom csak JavaScripttel jelenik meg",
           description: `A szerver szinte üres oldalt küld (~${wordCount} szó, ${allLinks.length} link); a szöveg és a menü csak a böngészőben, JavaScripttel töltődik be. A Google késleltetve indexeli, sok más robot (Bing, közösségi előnézetek, AI-keresők) egyáltalán nem látja.`,
