@@ -39,3 +39,40 @@ A pontozás szabályalapú, ugyanarra az oldalra mindig ugyanaz. Az AI nem írja
 ## Nincs benne
 
 Fizetés, ügyfélfiók, versenytárs-összevetés, 5 oldalnál nagyobb bejárás.
+
+## Felmérés (1/7, 2026-12-19)
+
+A mai SEO-audit (`server/routers/seo.ts`) kódja alapján. A letöltés, a Cheerio-elemzés, a pontozás és az AI-hívás mind a `runAudit` mutáció egyetlen blokkjában fut.
+
+### Területenként
+
+| Terület | Mit nyer ki már | Mi hiányzik |
+| --- | --- | --- |
+| 1. SEO | Title és hossza, meta description és hossza, canonical, robots meta, OG-címkék, H1/H2/H3, szószám, belső és külső linkek, sitemap.xml, robots.txt, JSON-LD, `lang`, 4 aloldal címe és szószáma, törött linkek | Semmi a terv szerint. A `robots` meta értékét kiolvassa, de a `noindex`-et nem jelzi hibaként. |
+| 2. CTA-k | Semmi. A linkeket csak belső/külső szerint osztja szét. | Gombok és gombszerű linkek (`button`, `input[type=submit]`, `a` gomb-osztállyal vagy `role=button`), a szövegük, a darabszám, és hogy az oldal elején (fejléc és első szakasz, DOM-sorrend szerint) van-e fő cselekvésre hívás. |
+| 3. Tartalom érthetősége | Az első 5 H1 és 8 H2 szövege (a `h1Count` emiatt legfeljebb 5), title, description, szószám, a csak JavaScripttel megjelenő oldal felismerése | Az első képernyő szövege (a H1 és az utána jövő első bekezdés), jelek arra, kinek szól és mit kínál (pl. szolgáltatás- és célcsoport-szavak), a címsorok sorrendjének épsége. |
+| 4. UX és bizalom | Semmi. A `tel:` és `mailto:` linkeket kifejezetten kihagyja. | Telefon, e-mail, cím; űrlapok (darab, mezőszám, címke nélküli mező); vélemények és referenciák (kulcsszavak, `Review`/`AggregateRating` JSON-LD); jogi oldalak linkjei (adatvédelem, ÁSZF, impresszum, süti); süti-értesítés. |
+| 5. Technikai alapok | HTTPS, viewport, charset, favicon, PageSpeed mobil és asztali (pontszám, LCP, CLS, INP, TTFB, FCP), alt szöveg nélküli képek, sitemap, robots.txt, törött linkek, letöltési idő és méret | `noindex` mint indexelhetőségi hiba; HTTP→HTTPS átirányítás. A többi megvan. |
+
+### Pontozás
+
+- A mai pontszám: 100 − 15 × kritikus − 5 × figyelmeztetés (az info szintű hiba nem számít), és ha van PageSpeed-adat, 60% ez + 40% mobil PageSpeed. Egy szám, területek nélkül, státusz (Erős/Figyelendő/Javítandó) nincs.
+- A mobil PageSpeed kétszer hat: a gyenge mobil pontszám és a magas CLS hibaként is levon, aztán 40%-kal is beszámít. A 4/7-es pontozásnál ezt egy helyre kell tenni.
+- A terv szerint „ugyanarra az oldalra mindig ugyanaz”. A PageSpeed, a törött linkek, a sitemap.xml és a robots.txt lekérése viszont futásonként változhat. Javaslat: a területi pontszám csak a letöltött HTML-ből és a mért adatokból számoljon, tiszta függvényben. A mintaoldal-tesztek a mért adatokat rögzített bemenetként kapják.
+- Az AI ma két szabad szöveges választ ad (`aiInsights`, `aiRecommendations`), bizonyíték-hivatkozás nélkül. A pontszámot nem írja felül, ez marad.
+
+### Tesztelhetőség
+
+A kinyerés ma nem hívható hálózat nélkül, mert a mutáció belsejében van. A 2/7 és a 3/7 előfeltétele egy tiszta `extractSignals(html, url)` függvény, amely a mai kinyerést és az új jeleket is visszaadja. A hálózati részek (PageSpeed, sitemap, robots.txt, aloldalak, linkellenőrzés) kívül maradnak, és a pontozó paraméterként kapja őket.
+
+### Kell-e sémaváltozás?
+
+**Nem.** A `seo_audits.report` JSON-oszlop, az alakját csak a TypeScript-típus (`$type`) rögzíti. Az öt terület eredménye (pontszám, státusz, bizonyítékok, javítások) új mezőként belefér, például `report.marketing`. A régi auditok ezt a mezőt nem tartalmazzák, a felületnek ezt kezelnie kell.
+
+Egy döntés kell az 5/7 előtt: a `seo_audits.score` oszlop maradjon a SEO-pontszám (a régi auditok listája így összevethető marad), az összpontszám pedig a `report.marketing`-ben legyen. Ez a javaslat, mert így a meglévő sorok jelentése nem változik.
+
+### Más megállapítások
+
+- A PDF-motor (`server/reports/pdf.ts`) a havi riport tartalmi modelljére (`content.ts`) épül. A 6/7-hez az audit saját blokklistája kell, a betűk és az oldalrajzolás újrahasználható.
+- Az AI ma két egymás utáni hívás. A 7/7-nél egy strukturált (JSON) hívás elég, bizonyíték-azonosítókkal.
+- A 2 perces cél ma nem garantált. A lépések egymás után futnak, csak a mobil és az asztali PageSpeed megy egyszerre. Az AI előtt a legrosszabb eset kb. 75 másodperc (fő oldal 15, sitemap és robots.txt 5, PageSpeed 30, aloldalak 15, linkek 5+5). A két AI-hívásnak nincs időkorlátja. A 7/7-ben egy hívás kell, időkorláttal.
