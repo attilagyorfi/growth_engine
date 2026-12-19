@@ -116,9 +116,10 @@ const TRUST_WORDS: Array<[string, RegExp]> = [
 
 const LEGAL_PATTERNS = {
   privacy: /adatvedel|adatkezel|privacy/,
-  terms: /aszf|altalanos szerzodesi|felhasznalasi feltetel|terms/,
+  terms: /aszf|altalanos szerzodesi|felhasznalasi feltetel|vasarlasi feltetel|terms/,
   imprint: /impresszum|imprint|impressum/,
-  cookiePolicy: /suti|cookie/,
+  // A sima „süti” szó nem elég (egy cukrászda „Házi sütik” kategóriája nem süti-szabályzat).
+  cookiePolicy: /sutik?[ -]?(tajekoztato|szabalyzat|kezel|beallit|politika|nyilatkozat)|cookie/,
 } as const;
 
 function collectJsonLd($: cheerio.CheerioAPI): any[] {
@@ -153,6 +154,7 @@ function normalizePhone(v: string): string | null {
   let digits = trimmed.replace(/\D/g, "");
   if (digits.length < 6) return null;
   if (trimmed.startsWith("+")) return `+${digits}`;
+  if (digits.startsWith("00")) return `+${digits.slice(2)}`;
   if (digits.startsWith("06")) digits = `36${digits.slice(2)}`;
   else return digits;
   return `+${digits}`;
@@ -176,15 +178,29 @@ const COOKIE_CONTAINER = /cookie|consent|gdpr/i;
 const CMP_SCRIPT = /cookiebot|onetrust|cookielaw|cookieyes|complianz|cookie-notice|cookie-law-info|iubenda|usercentrics|didomi|quantcast|klaro|cookieconsent|termly|osano/i;
 /** Egy szövegdarabban álló e-mail-cím (a darabot szóközök mentén vágjuk, hogy ne legyen lassú). */
 const EMAIL_TOKEN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
-/** Magyar telefonszám szövegben: +36 vagy 06 előtaggal. */
-const PHONE_IN_TEXT = /(?:\+36|\b06)[ \-\/().]{0,3}\d{1,2}[ \-\/().]{0,3}\d{3}[ \-\/.]{0,3}\d{3,4}\b/g;
+/** Magyar telefonszám szövegben: +36 vagy 06 előtaggal, 3+4 vagy 3+2+2 csoportosítással. */
+const PHONE_IN_TEXT = /(?:\+36|\b06)[ \-\/().]{0,3}\d{1,2}[ \-\/().]{0,3}\d{3}[ \-\/.]{0,3}(?:\d{2}[ \-\/.]{0,3}\d{2}|\d{3,4})\b/g;
 const NOT_EMAIL_SUFFIX = /\.(png|jpe?g|gif|svg|webp|avif|ico)$/i;
+
+const NOT_COOKIE_TAGS = new Set(["html", "body", "a", "link", "script", "meta", "style", "form", "input", "label", "select", "textarea", "button"]);
 
 function isCookieContainer(el: any): boolean {
   const tag = (el?.tagName ?? "").toLowerCase();
-  if (!tag || ["html", "body", "a", "link", "script", "meta", "style"].includes(tag)) return false;
+  if (!tag || NOT_COOKIE_TAGS.has(tag)) return false;
+  // Az űrlap GDPR-hozzájárulási mezője (pl. „gfield--type-consent”) nem sütibanner.
+  for (let node = el.parent; node; node = node.parent) if ((node.tagName ?? "").toLowerCase() === "form") return false;
   const attrs = el.attribs ?? {};
   return COOKIE_CONTAINER.test(`${attrs.class ?? ""} ${attrs.id ?? ""}`);
+}
+
+/** Keresőűrlap: nem ajánlatkérés vagy feliratkozás, ezért sem CTA, sem űrlap nem lesz belőle. */
+function isSearchForm($: cheerio.CheerioAPI, form: any): boolean {
+  const $form = $(form);
+  if (($form.attr("role") ?? "").toLowerCase() === "search" || $form.closest('[role="search"]').length > 0) return true;
+  if ($form.find('input[type="search"]').length > 0) return true;
+  const fields = $form.find("input, select, textarea").toArray()
+    .filter((f: any) => !NON_FIELD_TYPES.has(($(f).attr("type") ?? "").toLowerCase()));
+  return fields.length === 1 && /^(s|q|search|query|kereses|keres)$/i.test($(fields[0]).attr("name") ?? "");
 }
 
 function isToggle($el: any): boolean {
@@ -198,7 +214,12 @@ export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): Mar
   const all = $("body *").toArray();
   const position = new Map<any, number>();
   all.forEach((el, i) => position.set(el, i));
-  const firstH2 = $("h2").first().get(0);
+  // Az első tartalmi H2: a fejléc, menü, lábléc és sütibanner címsorai nem számítanak.
+  const firstH2 = $("h2").toArray().find((h: any) => {
+    if ($(h).closest("header, nav, footer").length > 0) return false;
+    for (let node = h; node; node = node.parent) if (isCookieContainer(node)) return false;
+    return true;
+  });
   const earlyLimit = firstH2 && position.has(firstH2) ? position.get(firstH2)! : Math.ceil(all.length / 3);
   const isEarly = (el: any) => {
     const $el = $(el);
@@ -210,10 +231,16 @@ export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): Mar
     return false;
   };
 
+  const searchForms = new Set($("form").toArray().filter((f: any) => isSearchForm($, f)));
+  const inSearchForm = (el: any) => {
+    for (let node = el.parent; node; node = node.parent) if (searchForms.has(node)) return true;
+    return false;
+  };
+
   const ctas: CtaSignal[] = [];
   $('button, input[type="submit"], a[href], [role="button"]').each((_i: number, el: any) => {
     const $el = $(el);
-    if (inCookieNotice(el) || isToggle($el)) return;
+    if (inCookieNotice(el) || isToggle($el) || inSearchForm(el)) return;
     const tag = (el.tagName ?? "").toLowerCase();
     const ctaClass = CTA_CLASS.test($el.attr("class") ?? "");
     let kind: CtaSignal["kind"];
@@ -242,7 +269,7 @@ export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): Mar
   // ── Űrlapok ─────────────────────────────────────────────────────────
   const labelFor = new Set<string>();
   $("label[for]").each((_i: number, l: any) => { const f = $(l).attr("for"); if (f) labelFor.add(f); });
-  const forms: FormSignal[] = $("form").toArray().map((form: any) => {
+  const forms: FormSignal[] = $("form").toArray().filter((form: any) => !searchForms.has(form)).map((form: any) => {
     const $form = $(form);
     const fields = $form.find("input, select, textarea").toArray()
       .filter((f: any) => !NON_FIELD_TYPES.has(($(f).attr("type") ?? "").toLowerCase()));
@@ -256,7 +283,7 @@ export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): Mar
     }).map((f: any) => $(f).attr("name") || $(f).attr("type") || (f.tagName ?? "mező").toLowerCase());
     const submit = $form.find('button:not([type="button"]):not([type="reset"]), input[type="submit"]').first();
     const submitText = submit.length
-      ? cleanText(submit.is("input") ? (submit.attr("value") ?? "") : submit.text()) || null
+      ? cleanText(submit.is("input") ? (submit.attr("value") ?? "") : submit.text()) || cleanText(submit.attr("aria-label") ?? "") || null
       : null;
     return { fieldCount: fields.length, unlabeledFields, submitText };
   });
@@ -319,16 +346,25 @@ export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): Mar
   // ── Jogi oldalak ────────────────────────────────────────────────────
   // Csak a saját oldal linkjei számítanak: egy űrlap melletti reCAPTCHA-szöveg
   // Google-adatvédelmi linkje nem az oldal adatvédelmi tájékoztatója.
-  const ownHost = (() => { try { return new URL(origin).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  // Saját link: azonos fődomain (a shop.minta.hu oldalról a minta.hu/aszf is saját).
+  const baseDomain = (host: string) => host.toLowerCase().split(".").filter(Boolean).slice(-2).join(".");
+  const ownBase = (() => { try { return baseDomain(new URL(origin).hostname); } catch { return ""; } })();
+  const parseLink = (href: string): URL | null => {
+    try { return new URL(href, origin || "https://ismeretlen.invalid/"); } catch { return null; }
+  };
+  const isRelative = (href: string) => !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith("//");
   const isOwnLink = (href: string) => {
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith("//")) return true; // relatív link
-    try { return !!ownHost && new URL(href, origin || undefined).hostname.replace(/^www\./, "") === ownHost; } catch { return false; }
+    if (isRelative(href)) return true;
+    const u = parseLink(href);
+    return !!u && !!ownBase && baseDomain(u.hostname) === ownBase;
   };
   const legal: MarketingSignals["legal"] = { privacy: null, terms: null, imprint: null, cookiePolicy: null, hasCookieNotice: false };
   $("a[href]").each((_i: number, el: any) => {
     const href = ($(el).attr("href") ?? "").trim();
     if (!href || /^(tel|mailto|javascript):/i.test(href) || !isOwnLink(href)) return;
-    const hay = fold(`${$(el).text()} ${href}`);
+    // Csak a link szövege és az útvonala számít, a domain nem („sutiszalon.hu” nem süti-szabályzat).
+    const u = parseLink(href);
+    const hay = fold(`${$(el).text()} ${u ? safeDecode(u.pathname + u.search) : ""}`);
     for (const key of Object.keys(LEGAL_PATTERNS) as Array<keyof typeof LEGAL_PATTERNS>) {
       if (!legal[key] && LEGAL_PATTERNS[key].test(hay)) { legal[key] = href; break; }
     }

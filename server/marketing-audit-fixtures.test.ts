@@ -297,6 +297,46 @@ describe("marketing-audit 3/7: szélső esetek", () => {
     expect(r.contact).toEqual({ phones: [], emails: [], address: null });
   });
 
+  it("a fejléc keresője nem CTA és nem űrlap, a mellette lévő ajánlatkérő igen", () => {
+    const r = m('<body><header><form role="search"><input type="search" name="s"><button type="submit">Keresés</button></form></header><form action="/k"><input name="q"><button>Keres</button></form><form><input name="email" aria-label="E-mail"><button>Feliratkozom</button></form><h2>X</h2></body>');
+    expect(r.ctas.map(c => c.text)).toEqual(["Feliratkozom"]);
+    expect(r.forms).toEqual([{ fieldCount: 1, unlabeledFields: [], submitText: "Feliratkozom" }]);
+  });
+
+  it("az űrlap GDPR-hozzájárulási mezője nem süti-értesítés", () => {
+    const r = m('<body><form><div class="gfield gfield--type-consent"><input type="checkbox" id="gdpr_consent" class="wpforms-field-gdpr-checkbox"><label for="gdpr_consent">Elfogadom</label></div><button>Küldés</button></form></body>');
+    expect(r.legal.hasCookieNotice).toBe(false);
+    expect(r.ctas.map(c => c.text)).toEqual(["Küldés"]);
+  });
+
+  it("a sütibanner és a mega-menü H2-je nem tolja a hero CTA-t „nem korai”-ra", () => {
+    const banner = m('<body><div class="cookie-notice"><h2>Sütik</h2></div><main><h1>Cím</h1><a class="btn" href="/a">Ajánlatkérés</a><h2>Rólunk</h2></main></body>');
+    expect(banner.ctas).toEqual([{ text: "Ajánlatkérés", kind: "link", href: "/a", early: true }]);
+    const mega = m('<body><header><nav><h2>Szolgáltatások</h2></nav></header><main><h1>Cím</h1><p>Szöveg</p><a class="btn" href="/a">Ajánlatkérés</a><h2>Rólunk</h2></main></body>');
+    expect(mega.ctas[0].early).toBe(true);
+  });
+
+  it("a jogi linknél a domain nem számít, csak a szöveg és az útvonal", () => {
+    const suti = extractSignals('<body><a href="https://sutiszalon.example/">Főoldal</a><a href="https://privacyguard.example/">Kezdőlap</a></body>', "https://sutiszalon.example/").marketing;
+    expect(suti.legal).toMatchObject({ privacy: null, cookiePolicy: null });
+    const cukraszda = m('<body><a href="/kategoria/sutik">Házi sütik</a><a href="/suti-tajekoztato">Tájékoztató</a><a href="/vasarlasi-feltetelek">Vásárlási feltételek</a></body>');
+    expect(cukraszda.legal).toMatchObject({ cookiePolicy: "/suti-tajekoztato", terms: "/vasarlasi-feltetelek" });
+  });
+
+  it("aldomainről a fődomain jogi oldala is saját link", () => {
+    const r = extractSignals('<body><a href="https://minta.example/aszf">ÁSZF</a></body>', "https://shop.minta.example/").marketing;
+    expect(r.legal.terms).toBe("https://minta.example/aszf");
+  });
+
+  it("a 2-2-es csoportosítású és a 00 előtagú számot is egységesen kezeli", () => {
+    const r = m('<body><p>Hívj: +36 30 123 45 67</p><a href="tel:0036301234567">hívj</a><a href="tel:06 30 123 4567">hívj</a></body>');
+    expect(r.contact.phones).toEqual(["+36301234567"]);
+  });
+
+  it("ikonos küldés gombnál az aria-label a felirat", () => {
+    expect(m('<body><form><input name="email" aria-label="E-mail"><button aria-label="Feliratkozás"><svg></svg></button></form></body>').forms[0].submitText).toBe("Feliratkozás");
+  });
+
   it("az <address> elem szövegét veszi postacímnek", () => {
     expect(m("<body><address>Pécs,\n  Király utca 5.</address></body>").contact.address).toBe("Pécs, Király utca 5.");
   });
