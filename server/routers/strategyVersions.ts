@@ -19,7 +19,9 @@ import {
   getStrategyVersionsByProfile, getStrategyVersionById, getActiveStrategyVersion, upsertStrategyVersion,
   setActiveStrategyVersion, archiveStrategyVersion,
   upsertStrategyTask, getStrategyTasks, getStrategyTaskById, updateStrategyTaskStatus,
+  getPublishedPostsSince,
 } from "../db";
+import { evaluateTaskGoals, LOOKBACK_DAYS } from "../strategy/publishingGoals";
 
 /** A verzió létezik ÉS a megadott profilé — különben NOT_FOUND (idegen verzió nem fedhető fel). */
 async function assertVersionInProfile(versionId: string, profileId: string, opts: { allowMissing?: boolean } = {}) {
@@ -280,6 +282,20 @@ export const strategyVersionsRouter = router({
         status: input.status,
         funnelStage: input.funnelStage,
       });
+    }),
+
+  // ─── Publikálási célok teljesülése (G3) ──────────────────────────────────
+  // A feladat szövegéből kiolvasott cél (pl. „heti 3 LinkedIn-poszt”) és a ténylegesen
+  // megjelent posztok összevetése a mostani és az előző héten/hónapban. Csak olvas,
+  // a feladat kézi státuszát nem írja át. Cél nélküli feladat nem szerepel a válaszban.
+  taskProgress: appUserProcedure
+    .input(z.object({ profileId: z.string(), strategyId: z.string().optional() }))
+    .query(async ({ input, ctx }) => {
+      await assertProfileOwnership(ctx.appUser.id, ctx.appUser.role, input.profileId, ctx.appUser.profileId);
+      const tasks = await getStrategyTasks(input.profileId, { strategyId: input.strategyId });
+      const now = new Date();
+      const posts = await getPublishedPostsSince(input.profileId, new Date(now.getTime() - LOOKBACK_DAYS * 86_400_000));
+      return evaluateTaskGoals(tasks, posts, now);
     }),
 
   updateTaskStatus: appUserProcedure

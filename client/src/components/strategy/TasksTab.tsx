@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/EmptyState";
 import { ListChecks } from "lucide-react";
+import { currentGoalText, previousGoalText } from "@/lib/publishingGoalText";
 
 type TaskStatus = "todo" | "in_progress" | "done" | "skipped";
 type FunnelStage = "awareness" | "consideration" | "decision" | "retention";
@@ -52,6 +53,12 @@ export default function TasksTab({ profileId, strategyId }: TasksTabProps) {
   const { data: tasks = [], isLoading } = trpc.strategyVersions.listTasks.useQuery(
     queryInput,
     { enabled: !!profileId && !!strategyId },
+  );
+
+  // Publikálási célok (pl. „heti 3 LinkedIn-poszt”) teljesülése a megjelent posztokból.
+  const { data: progress = {} } = trpc.strategyVersions.taskProgress.useQuery(
+    { profileId, strategyId },
+    { enabled: !!profileId && !!strategyId, staleTime: 60_000 },
   );
 
   const updateMutation = trpc.strategyVersions.updateTaskStatus.useMutation({
@@ -153,6 +160,18 @@ export default function TasksTab({ profileId, strategyId }: TasksTabProps) {
                           <Badge variant="outline" className="text-xs">{task.weekNumber}. hét</Badge>
                         )}
                       </div>
+                      {progress[task.id] && (
+                        <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
+                          <Badge
+                            className={`text-xs ${progress[task.id].current.met ? "bg-green-500/15 text-green-500" : "bg-amber-500/15 text-amber-500"}`}
+                          >
+                            {currentGoalText(progress[task.id])}
+                          </Badge>
+                          {previousGoalText(progress[task.id]) && (
+                            <span className="text-muted-foreground">{previousGoalText(progress[task.id])}</span>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="shrink-0 flex flex-col items-end gap-2">
                       <Badge className={`text-xs ${STATUS_BADGE_CLASS[status]}`}>
