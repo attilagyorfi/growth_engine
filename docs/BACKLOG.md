@@ -18,7 +18,7 @@ Jelölések:
 - [x] Jelentés a 162 távoli ágról: melyik mergelt és törölhető. Csak lista a PR-leírásban, ágat nem töröl. (PR #173, 2026-12-19)
 - [x] Marketing-audit 1/7: a SEO-audit felmérése a `docs/termekcsalad/MARKETING_AUDIT_TERV.md` öt területe szerint. Mit nyer ki már, mi hiányzik, kell-e sémaváltozás. Csak jelentés a PR-ben és a tervfájlban. (PR #174, 2026-12-19)
 - [x] Marketing-audit 2/7: az öt mintaoldal fixture-ként, hálózat nélküli tesztekkel (a terv „Tesztek” része). (PR #175, 2026-12-19)
-- [ ] Marketing-audit 3/7: a hiányzó jelek kinyerése: CTA-k, űrlapok, elérhetőség, bizalmi elemek, jogi oldalak.
+- [x] Marketing-audit 3/7: a hiányzó jelek kinyerése: CTA-k, űrlapok, elérhetőség, bizalmi elemek, jogi oldalak. (PR #PRNUM, 2026-12-19)
 - [ ] Marketing-audit 4/7: szabályalapú pontozás az öt területre, Erős/Figyelendő/Javítandó státusszal, a mintaoldalakra rögzített elvárással.
 - [ ] Marketing-audit 5/7: riportnézet: összpontszám, területi blokkok, bizonyítékok, a 3–5 legfontosabb javítás. Ha az 1/7 sémaváltozást talált szükségesnek, az külön `[JÓVÁHAGYÁS]` tétel lesz.
 - [ ] Marketing-audit 6/7: G2A-arculatú PDF-export a meglévő riportmotorral.
