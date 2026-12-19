@@ -15,7 +15,7 @@ Jelölések:
 - [x] Teljesítmény-visszacsatolás: a publikált posztok metrikái alapján pillérenkénti értékelés és javaslat a következő havi naptárhoz (G3). (PR #169, 2026-12-19)
 - [x] Stratégiai feladatok státusza a tényleges publikálásból, például „heti 3 LinkedIn-poszt” teljesül-e (G3). (PR #170, 2026-12-19)
 - [ ] [JÓVÁHAGYÁS] Leads- és outbound-táblák és halott útvonalak törlése migrációval (G0 utolsó tétele).
-- [ ] Jelentés a 162 távoli ágról: melyik mergelt és törölhető. Csak lista a PR-leírásban, ágat nem töröl.
+- [x] Jelentés a 162 távoli ágról: melyik mergelt és törölhető. Csak lista a PR-leírásban, ágat nem töröl. (PR #173, 2026-12-19)
 - [ ] Marketing-audit 1/7: a SEO-audit felmérése a `docs/termekcsalad/MARKETING_AUDIT_TERV.md` öt területe szerint. Mit nyer ki már, mi hiányzik, kell-e sémaváltozás. Csak jelentés a PR-ben és a tervfájlban.
 - [ ] Marketing-audit 2/7: az öt mintaoldal fixture-ként, hálózat nélküli tesztekkel (a terv „Tesztek” része).
 - [ ] Marketing-audit 3/7: a hiányzó jelek kinyerése: CTA-k, űrlapok, elérhetőség, bizalmi elemek, jogi oldalak.
