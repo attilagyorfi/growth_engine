@@ -66,8 +66,9 @@ export type MarketingSignals = {
   hasEarlyCta: boolean;
   forms: FormSignal[];
   contact: {
-    /** Szóköz és elválasztók nélkül, hogy ugyanaz a szám csak egyszer szerepeljen. */
+    /** Csak számjegyek és kezdő +, a 06 előtag +36-ként, hogy egy szám egyszer szerepeljen. Szövegből is. */
     phones: string[];
+    /** Kisbetűsen; mailto:, JSON-LD és látható szöveg alapján. */
     emails: string[];
     /** Postacím szövege, ha van (JSON-LD PostalAddress, `<address>` vagy szöveg). */
     address: string | null;
@@ -143,39 +144,92 @@ function safeDecode(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
 }
 
-/** Telefonszám összevetéshez: szóköz, kötőjel, pont, zárójel nélkül. */
-function normalizePhone(v: string): string {
-  return v.replace(/[\s().\/-]/g, "");
+/**
+ * Telefonszám összevetéshez: csak számjegyek és a kezdő +, a magyar 06 előtag
+ * +36 lesz. Hat számjegy alatt nem telefonszám (például hibás tel: link).
+ */
+function normalizePhone(v: string): string | null {
+  const trimmed = v.trim();
+  let digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 6) return null;
+  if (trimmed.startsWith("+")) return `+${digits}`;
+  if (digits.startsWith("06")) digits = `36${digits.slice(2)}`;
+  else return digits;
+  return `+${digits}`;
 }
 
 function toNumber(v: unknown): number | null {
+  if (typeof v === "string" && !v.trim()) return null;
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(",", ".")) : NaN;
   return Number.isFinite(n) ? n : null;
 }
 
-export function extractMarketingSignals($: cheerio.CheerioAPI): MarketingSignals {
+function asText(v: unknown): string | null {
+  if (typeof v === "string") return v;
+  if (typeof v === "number") return String(v);
+  return null;
+}
+
+/** Süti-értesítés tárolója: osztály vagy azonosító alapján, kis- és nagybetűtől függetlenül. */
+const COOKIE_CONTAINER = /cookie|consent|gdpr/i;
+/** Ismert sütikezelő (CMP) scriptek, amelyek a bannert JavaScripttel szúrják be. */
+const CMP_SCRIPT = /cookiebot|onetrust|cookielaw|cookieyes|complianz|cookie-notice|cookie-law-info|iubenda|usercentrics|didomi|quantcast|klaro|cookieconsent|termly|osano/i;
+/** Egy szövegdarabban álló e-mail-cím (a darabot szóközök mentén vágjuk, hogy ne legyen lassú). */
+const EMAIL_TOKEN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
+/** Magyar telefonszám szövegben: +36 vagy 06 előtaggal. */
+const PHONE_IN_TEXT = /(?:\+36|\b06)[ \-\/().]{0,3}\d{1,2}[ \-\/().]{0,3}\d{3}[ \-\/.]{0,3}\d{3,4}\b/g;
+const NOT_EMAIL_SUFFIX = /\.(png|jpe?g|gif|svg|webp|avif|ico)$/i;
+
+function isCookieContainer(el: any): boolean {
+  const tag = (el?.tagName ?? "").toLowerCase();
+  if (!tag || ["html", "body", "a", "link", "script", "meta", "style"].includes(tag)) return false;
+  const attrs = el.attribs ?? {};
+  return COOKIE_CONTAINER.test(`${attrs.class ?? ""} ${attrs.id ?? ""}`);
+}
+
+function isToggle($el: any): boolean {
+  return $el.attr("aria-expanded") !== undefined || $el.attr("aria-controls") !== undefined || $el.attr("aria-haspopup") !== undefined;
+}
+
+export function extractMarketingSignals($: cheerio.CheerioAPI, origin = ""): MarketingSignals {
   // ── CTA-k ───────────────────────────────────────────────────────────
-  // Az „oldal eleje”: a fejléc, vagy minden, ami a dokumentumban az első H2 előtt áll.
+  // „Oldal eleje”: a fejléc, vagy ami a dokumentumban az első H2 előtt áll.
+  // H2 nélkül az elemek első harmada. A láblécben semmi sem korai.
   const all = $("body *").toArray();
+  const position = new Map<any, number>();
+  all.forEach((el, i) => position.set(el, i));
   const firstH2 = $("h2").first().get(0);
-  const firstH2Index = firstH2 ? all.indexOf(firstH2) : Number.POSITIVE_INFINITY;
-  const isEarly = (el: any) => $(el).closest("header").length > 0 || all.indexOf(el) < firstH2Index;
-  const inCookieNotice = (el: any) => $(el).closest('[class*="cookie"], [id*="cookie"], [class*="consent"], [id*="consent"]').length > 0;
+  const earlyLimit = firstH2 && position.has(firstH2) ? position.get(firstH2)! : Math.ceil(all.length / 3);
+  const isEarly = (el: any) => {
+    const $el = $(el);
+    if ($el.closest("footer").length > 0) return false;
+    return $el.closest("header").length > 0 || (position.get(el) ?? Number.POSITIVE_INFINITY) < earlyLimit;
+  };
+  const inCookieNotice = (el: any) => {
+    for (let node = el; node; node = node.parent) if (isCookieContainer(node)) return true;
+    return false;
+  };
 
   const ctas: CtaSignal[] = [];
   $('button, input[type="submit"], a[href], [role="button"]').each((_i: number, el: any) => {
     const $el = $(el);
-    if (inCookieNotice(el)) return;
+    if (inCookieNotice(el) || isToggle($el)) return;
     const tag = (el.tagName ?? "").toLowerCase();
-    let kind: CtaSignal["kind"] | null = null;
+    const ctaClass = CTA_CLASS.test($el.attr("class") ?? "");
+    let kind: CtaSignal["kind"];
     if (tag === "button") {
-      const type = ($el.attr("type") ?? "submit").toLowerCase();
-      if (type === "button" || type === "reset") return; // felületi kapcsoló, nem cselekvésre hívás
-      kind = type === "submit" && $el.closest("form").length > 0 ? "submit" : "button";
+      const typeAttr = ($el.attr("type") ?? "").toLowerCase();
+      if (typeAttr === "button" || typeAttr === "reset") return; // felületi kapcsoló, nem cselekvésre hívás
+      const inForm = $el.closest("form").length > 0;
+      if (inForm) kind = "submit";
+      else if (ctaClass) kind = "button";
+      else return; // formon kívüli, típus és CTA-osztály nélküli gomb: többnyire menü vagy kapcsoló
     } else if (tag === "input") {
       kind = "submit";
     } else if (tag === "a") {
-      if (!CTA_CLASS.test($el.attr("class") ?? "") && $el.attr("role") !== "button") return;
+      if (!ctaClass && $el.attr("role") !== "button") return;
+      const href = ($el.attr("href") ?? "").trim();
+      if (href === "#" || href.toLowerCase().startsWith("javascript:")) return;
       kind = "link";
     } else {
       kind = "button";
@@ -186,6 +240,8 @@ export function extractMarketingSignals($: cheerio.CheerioAPI): MarketingSignals
   });
 
   // ── Űrlapok ─────────────────────────────────────────────────────────
+  const labelFor = new Set<string>();
+  $("label[for]").each((_i: number, l: any) => { const f = $(l).attr("for"); if (f) labelFor.add(f); });
   const forms: FormSignal[] = $("form").toArray().map((form: any) => {
     const $form = $(form);
     const fields = $form.find("input, select, textarea").toArray()
@@ -193,7 +249,7 @@ export function extractMarketingSignals($: cheerio.CheerioAPI): MarketingSignals
     const unlabeledFields = fields.filter((f: any) => {
       const $f = $(f);
       const id = $f.attr("id");
-      if (id && $("label[for]").filter((_j: number, l: any) => $(l).attr("for") === id).length > 0) return false;
+      if (id && labelFor.has(id)) return false;
       if ($f.closest("label").length > 0) return false;
       if (($f.attr("aria-label") ?? "").trim() || ($f.attr("aria-labelledby") ?? "").trim()) return false;
       return true;
@@ -206,31 +262,48 @@ export function extractMarketingSignals($: cheerio.CheerioAPI): MarketingSignals
   });
 
   // ── Elérhetőség ─────────────────────────────────────────────────────
+  // A látható szöveg: script, style és noscript nélkül.
+  const $body = $("body").clone();
+  $body.find("script, style, noscript, template").remove();
+  // Elemhatáron szóköz, hogy a szomszédos elemek szövege ne olvadjon össze („…hu</p><a>Hívj”).
+  $body.find("*").each((_i: number, el: any) => { $(el).append(" "); });
+  const visibleText = cleanText($body.text());
+
   const jsonLd = collectJsonLd($);
   const phones = new Set<string>();
   const emails = new Set<string>();
-  $('a[href^="tel:"]').each((_i: number, el: any) => {
-    const v = safeDecode(($(el).attr("href") ?? "").slice(4)).trim();
-    if (normalizePhone(v)) phones.add(normalizePhone(v));
-  });
-  $('a[href^="mailto:"]').each((_i: number, el: any) => {
-    const v = safeDecode(($(el).attr("href") ?? "").slice(7)).split("?")[0].trim();
-    if (v) emails.add(v);
-  });
+  const addPhone = (v: unknown) => { const p = typeof v === "string" ? normalizePhone(v) : null; if (p) phones.add(p); };
+  const addEmail = (v: unknown) => {
+    if (typeof v !== "string") return;
+    const e = v.replace(/^mailto:/i, "").split("?")[0].trim().toLowerCase();
+    if (e.includes("@") && !NOT_EMAIL_SUFFIX.test(e)) emails.add(e);
+  };
+  $('a[href^="tel:"]').each((_i: number, el: any) => addPhone(safeDecode(($(el).attr("href") ?? "").slice(4))));
+  $('a[href^="mailto:"]').each((_i: number, el: any) => addEmail(safeDecode(($(el).attr("href") ?? "").slice(7))));
   for (const node of jsonLd) {
-    if (typeof node.telephone === "string" && normalizePhone(node.telephone)) phones.add(normalizePhone(node.telephone));
-    if (typeof node.email === "string" && node.email.trim()) emails.add(node.email.replace(/^mailto:/, "").trim());
+    for (const t of Array.isArray(node.telephone) ? node.telephone : [node.telephone]) addPhone(t);
+    for (const e of Array.isArray(node.email) ? node.email : [node.email]) addEmail(e);
+  }
+  for (const m of visibleText.match(PHONE_IN_TEXT) ?? []) addPhone(m);
+  for (const token of visibleText.split(" ")) {
+    if (token.length > 254 || !token.includes("@")) continue;
+    const m = token.match(EMAIL_TOKEN);
+    if (m) addEmail(m[0]);
   }
 
   let address: string | null = null;
   const postal = jsonLd.find(n => hasType(n, "PostalAddress"));
   if (postal) {
-    address = cleanText([postal.postalCode, postal.addressLocality, postal.streetAddress].filter(v => typeof v === "string").join(" ")) || null;
+    address = cleanText([postal.postalCode, postal.addressLocality, postal.streetAddress].map(asText).filter(Boolean).join(" ")) || null;
+  }
+  if (!address) {
+    const textAddress = jsonLd.map(n => n.address).find(a => typeof a === "string" && a.trim());
+    address = textAddress ? cleanText(textAddress) : null;
   }
   if (!address) address = cleanText($("address").first().text()) || null;
   if (!address) {
     // Magyar postacím: négyjegyű irányítószám, település, közterület.
-    const m = cleanText($("body").text()).match(/\b\d{4} [A-ZÁÉÍÓÖŐÚÜŰ][A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+,? [A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű .-]{2,40}? (?:utca|út|útja|tér|körút|krt\.|u\.|sor|köz|fasor|sétány) \d+[A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű/.-]*/);
+    const m = visibleText.match(/\b\d{4} [A-ZÁÉÍÓÖŐÚÜŰ][A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+,? [A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű .-]{2,40}? (?:utca|út|útja|tér|körút|krt\.|u\.|sor|köz|fasor|sétány) \d+[A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű/.-]*/);
     address = m ? m[0] : null;
   }
 
@@ -244,19 +317,25 @@ export function extractMarketingSignals($: cheerio.CheerioAPI): MarketingSignals
   const keywords = TRUST_WORDS.filter(([, re]) => re.test(trustSource)).map(([label]) => label);
 
   // ── Jogi oldalak ────────────────────────────────────────────────────
+  // Csak a saját oldal linkjei számítanak: egy űrlap melletti reCAPTCHA-szöveg
+  // Google-adatvédelmi linkje nem az oldal adatvédelmi tájékoztatója.
+  const ownHost = (() => { try { return new URL(origin).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  const isOwnLink = (href: string) => {
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith("//")) return true; // relatív link
+    try { return !!ownHost && new URL(href, origin || undefined).hostname.replace(/^www\./, "") === ownHost; } catch { return false; }
+  };
   const legal: MarketingSignals["legal"] = { privacy: null, terms: null, imprint: null, cookiePolicy: null, hasCookieNotice: false };
   $("a[href]").each((_i: number, el: any) => {
     const href = ($(el).attr("href") ?? "").trim();
-    if (!href || href.startsWith("tel:") || href.startsWith("mailto:")) return;
+    if (!href || /^(tel|mailto|javascript):/i.test(href) || !isOwnLink(href)) return;
     const hay = fold(`${$(el).text()} ${href}`);
     for (const key of Object.keys(LEGAL_PATTERNS) as Array<keyof typeof LEGAL_PATTERNS>) {
       if (!legal[key] && LEGAL_PATTERNS[key].test(hay)) { legal[key] = href; break; }
     }
   });
-  legal.hasCookieNotice = $('[class*="cookie"], [id*="cookie"], [class*="consent"], [id*="consent"]').filter((_i: number, el: any) => {
-    const tag = (el.tagName ?? "").toLowerCase();
-    return tag !== "a" && tag !== "link" && tag !== "script";
-  }).length > 0;
+  legal.hasCookieNotice =
+    $("body *").toArray().some(isCookieContainer) ||
+    $("script").toArray().some((el: any) => CMP_SCRIPT.test(`${el.attribs?.src ?? ""} ${el.attribs?.id ?? ""}`));
 
   return {
     ctas,
@@ -327,6 +406,6 @@ export function extractSignals(html: string, url: string): ExtractedSignals {
     externalLinks: links.filter(l => !l.isInternal).length,
     totalImages,
     imagesWithoutAlt,
-    marketing: extractMarketingSignals($),
+    marketing: extractMarketingSignals($, origin),
   };
 }

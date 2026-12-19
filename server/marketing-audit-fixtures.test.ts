@@ -206,9 +206,39 @@ describe("marketing-audit 3/7: új jelek a mintaoldalakon", () => {
 describe("marketing-audit 3/7: szélső esetek", () => {
   const m = (html: string) => extractSignals(html, "https://minta.example/").marketing;
 
-  it("a type=button és reset gomb nem CTA, a type nélküli gomb igen", () => {
-    const r = m('<body><button type="button">Menü</button><button type="reset">Törlés</button><button>Feliratkozom</button></body>');
-    expect(r.ctas).toEqual([{ text: "Feliratkozom", kind: "button", href: null, early: true }]);
+  it("a type=button és reset gomb nem CTA; formon kívül csak CTA-osztállyal számít", () => {
+    const r = m('<body><button type="button">Menü</button><button type="reset">Törlés</button><button>Részletek</button><button class="btn">Feliratkozom</button><form><button>Küldés</button></form></body>');
+    expect(r.ctas.map(c => [c.text, c.kind])).toEqual([["Feliratkozom", "button"], ["Küldés", "submit"]]);
+  });
+
+  it("a fejléc hamburger-menüje és a lenyíló kapcsolók nem CTA-k", () => {
+    const r = m('<body><header><button class="menu-toggle" aria-label="Menü"></button><button class="btn nav-btn" aria-expanded="false">Szolgáltatások</button><a class="nav-button" href="#">Menü</a><a class="btn" href="#" aria-controls="m">Több</a></header><main><h1>Cím</h1><h2>Rész</h2></main></body>');
+    expect(r.ctas).toEqual([]);
+    expect(r.hasEarlyCta).toBe(false);
+  });
+
+  it("a body vagy html „cookie” osztálya nem tünteti el a CTA-kat, és nem süti-értesítés", () => {
+    const r = m('<html class="cookie-ok"><body class="home cookies-not-set"><header><a class="btn" href="/ajanlat">Ajánlatkérés</a></header></body></html>');
+    expect(r.ctas.map(c => c.text)).toEqual(["Ajánlatkérés"]);
+    expect(r.legal.hasCookieNotice).toBe(false);
+  });
+
+  it("a süti-értesítés gombjai akkor sem CTA-k, ha nincs type vagy gombszerű linkek", () => {
+    const r = m('<body><div id="CookieBanner"><button class="btn">Elfogadom</button><a class="btn" href="/suti">Beállítások</a></div><a class="btn" href="/kapcsolat">Kapcsolat</a></body>');
+    expect(r.ctas.map(c => c.text)).toEqual(["Kapcsolat"]);
+    expect(r.legal.hasCookieNotice).toBe(true);
+  });
+
+  it("a JavaScripttel beszúrt sütibannert a sütikezelő scriptjéből ismeri fel", () => {
+    expect(m('<head><script id="Cookiebot" src="https://consent.cookiebot.com/uc.js"></script></head><body></body>').legal.hasCookieNotice).toBe(true);
+    expect(m('<head><script src="https://cdn.cookielaw.org/scripttemplates/otSDKStub.js"></script></head><body></body>').legal.hasCookieNotice).toBe(true);
+    expect(m('<head><script src="/app.js"></script></head><body></body>').legal.hasCookieNotice).toBe(false);
+  });
+
+  it("H2 nélkül a lábléc CTA-ja nem korai", () => {
+    const filler = Array.from({ length: 12 }, (_v, i) => `<p>Bekezdés ${i}</p>`).join("");
+    const r = m(`<body><main><h1>Cím</h1>${filler}</main><footer><a class="btn" href="/k">Kapcsolat</a></footer></body>`);
+    expect(r.ctas).toEqual([{ text: "Kapcsolat", kind: "link", href: "/k", early: false }]);
   });
 
   it("a sima linket nem, a gombszerű linket és a role=button elemet CTA-nak veszi", () => {
@@ -228,7 +258,8 @@ describe("marketing-audit 3/7: szélső esetek", () => {
 
   it("hibás tel: és mailto: link és hibás JSON-LD nem dob hibát", () => {
     const r = m('<head><script type="application/ld+json">{nem json</script></head><body><a href="tel:%E0%A4%A">hívj</a><a href="mailto:info@minta.example?subject=Szia">írj</a></body>');
-    expect(r.contact.phones).toEqual(["%E0%A4%A"]);
+    // A hibás tel: értékben nincs elég számjegy, ezért nem telefonszám.
+    expect(r.contact.phones).toEqual([]);
     expect(r.contact.emails).toEqual(["info@minta.example"]);
     expect(r.trust.hasReviewSchema).toBe(false);
   });
@@ -241,8 +272,39 @@ describe("marketing-audit 3/7: szélső esetek", () => {
     expect(r.trust).toMatchObject({ hasReviewSchema: true, ratingValue: 4.5, reviewCount: 12 });
   });
 
+  it("a sima szövegben álló telefonszámot és e-mailt is felismeri, a scriptben lévőt nem", () => {
+    const r = m('<body><p>Tel: +36 1 555 0100, mobil: 06-30/555-0199, e-mail: Info@Minta.example</p><a href="tel:+3615550100">hívj</a><a href="mailto:info@minta.example">írj</a><img src="logo@2x.png" alt="logó"><script>var x = "titok@kod.example"; var t = "+36 20 555 0123";</script></body>');
+    expect(r.contact.phones).toEqual(["+3615550100", "+36305550199"]);
+    expect(r.contact.emails).toEqual(["info@minta.example"]);
+  });
+
+  it("JSON-LD-ben a számként megadott irányítószámot, a szöveges címet és a telefon-tömböt is kezeli", () => {
+    const ld1 = { "@type": "Organization", telephone: ["+36 1 555 0100", "+36 30 555 0199"], address: { "@type": "PostalAddress", postalCode: 1111, addressLocality: "Budapest", streetAddress: "Minta utca 1." } };
+    const r1 = m(`<head><script type="application/ld+json">${JSON.stringify(ld1)}</script></head><body></body>`);
+    expect(r1.contact.phones).toEqual(["+3615550100", "+36305550199"]);
+    expect(r1.contact.address).toBe("1111 Budapest Minta utca 1.");
+    const ld2 = { "@type": "LocalBusiness", address: "8000 Székesfehérvár, Fő utca 2.", aggregateRating: { "@type": "AggregateRating", ratingValue: "", reviewCount: "" } };
+    const r2 = m(`<head><script type="application/ld+json">${JSON.stringify(ld2)}</script></head><body></body>`);
+    expect(r2.contact.address).toBe("8000 Székesfehérvár, Fő utca 2.");
+    // Az üres értékelés nem nulla pont, hanem hiányzó adat.
+    expect(r2.trust).toMatchObject({ hasReviewSchema: true, ratingValue: null, reviewCount: null });
+  });
+
+  it("hosszú, szóköz nélküli szövegen is gyorsan lefut (nincs lassú regex)", () => {
+    const t0 = Date.now();
+    const r = m(`<body><p>1111 ${"A".repeat(200_000)}</p><p>${"x.".repeat(100_000)}</p></body>`);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(r.contact).toEqual({ phones: [], emails: [], address: null });
+  });
+
   it("az <address> elem szövegét veszi postacímnek", () => {
     expect(m("<body><address>Pécs,\n  Király utca 5.</address></body>").contact.address).toBe("Pécs, Király utca 5.");
+  });
+
+  it("a jogi oldalaknál csak a saját oldal linkje számít, a reCAPTCHA Google-linkje nem", () => {
+    const r = m('<body><form><input name="e" aria-label="E-mail"><p>Az oldalt a reCAPTCHA védi, a Google <a href="https://policies.google.com/privacy">adatvédelmi irányelvei</a> és <a href="https://policies.google.com/terms">ÁSZF</a>-je érvényes.</p></form><footer><a href="https://www.minta.example/adatvedelem">Adatvédelem</a><a href="/aszf">ÁSZF</a></footer></body>');
+    expect(r.legal).toMatchObject({ privacy: "https://www.minta.example/adatvedelem", terms: "/aszf" });
+    expect(m('<body><a href="https://policies.google.com/privacy">Privacy</a></body>').legal.privacy).toBeNull();
   });
 
   it("a jogi linket a szövegéből is felismeri, ékezettől és kisbetűtől függetlenül", () => {
