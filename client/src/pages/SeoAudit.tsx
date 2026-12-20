@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { motion, AnimatePresence } from "framer-motion";
 import { MarketingAuditReport, MarketingAuditMissing } from "@/components/MarketingAuditReport";
 import { readMarketingScore } from "../../../server/marketingAudit/report";
+import { downloadBase64File } from "@/lib/downloadFile";
 
 // ─── Style tokens ──────────────────────────────────────────────────────────────
 const cardBg = "var(--qa-surface)";
@@ -135,6 +136,11 @@ export default function SeoAudit() {
 
   const deleteAudit = trpc.seo.deleteAudit.useMutation({
     onSuccess: () => { refetch(); toast.success("Audit törölve"); },
+  });
+
+  const exportPdf = trpc.seo.exportAuditPdf.useMutation({
+    onSuccess: downloadBase64File,
+    onError: (e) => toast.error(e.message || "Nem sikerült letölteni a PDF-et. Próbáld újra pár perc múlva."),
   });
 
   const latestAudit = audits[0];
@@ -261,7 +267,9 @@ export default function SeoAudit() {
             </div>
 
             {/* Marketing-audit: öt terület, bizonyítékok, legfontosabb javítások */}
-            {marketing ? <MarketingAuditReport marketing={marketing} /> : <MarketingAuditMissing />}
+            {marketing
+              ? <MarketingAuditReport marketing={marketing} onDownloadPdf={() => exportPdf.mutate({ id: expanded.id })} pdfPending={exportPdf.isPending} />
+              : <MarketingAuditMissing />}
 
             {/* Tab navigation */}
             <div className="flex gap-1 overflow-x-auto">

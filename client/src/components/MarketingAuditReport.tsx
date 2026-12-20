@@ -3,7 +3,7 @@
  * és az öt terület a bizonyítékokkal. Az adatot a szerver pontozója adja
  * (`report.marketing`), itt csak megjelenítjük.
  */
-import { AlertTriangle, CheckCircle, ListChecks } from "lucide-react";
+import { AlertTriangle, CheckCircle, Download, ListChecks, Loader2 } from "lucide-react";
 import { STATUS_LABELS, type AreaResult, type AreaStatus, type MarketingScore } from "../../../server/marketingAudit/score";
 import { topFixes } from "../../../server/marketingAudit/report";
 
@@ -69,7 +69,14 @@ function AreaBlock({ area }: { area: AreaResult }) {
   );
 }
 
-export function MarketingAuditReport({ marketing }: { marketing: MarketingScore }) {
+type Props = {
+  marketing: MarketingScore;
+  /** A G2A-arculatú PDF letöltése (6/7). Ha nincs megadva, a gomb nem jelenik meg. */
+  onDownloadPdf?: () => void;
+  pdfPending?: boolean;
+};
+
+export function MarketingAuditReport({ marketing, onDownloadPdf, pdfPending = false }: Props) {
   const fixes = topFixes(marketing);
   const notMeasured = marketing.areas.filter(a => !a.measured).length;
   const overall = STATUS_STYLE[marketing.status];
@@ -79,7 +86,7 @@ export function MarketingAuditReport({ marketing }: { marketing: MarketingScore 
         <div>
           <h2 className="text-base font-bold" style={{ fontFamily: "var(--font-heading)", color: textPrimary }}>Marketing-audit</h2>
           <p className="text-xs mt-0.5" style={{ color: textMuted }}>
-            Öt terület átlaga.{notMeasured > 0 ? ` ${notMeasured} területet nem mértünk, az nem számít bele.` : ""} A pontszámot rögzített szabályok adják, nem az AI.
+            A mért területek átlaga.{notMeasured > 0 ? ` ${notMeasured} területet nem mértünk, az nem számít bele.` : ""} A pontszámot rögzített szabályok adják, nem az AI.
           </p>
         </div>
         <div className="ml-auto flex items-center gap-3">
@@ -87,6 +94,17 @@ export function MarketingAuditReport({ marketing }: { marketing: MarketingScore 
             {marketing.score}<span className="text-sm font-normal" style={{ color: textMuted }}>/100</span>
           </span>
           <StatusBadge status={marketing.status} />
+          {onDownloadPdf && (
+            <button
+              type="button"
+              onClick={onDownloadPdf}
+              disabled={pdfPending}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold"
+              style={{ background: "var(--qa-surface2)", color: textPrimary, border: `1px solid ${border}` }}>
+              {pdfPending ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Download size={13} aria-hidden="true" />}
+              {pdfPending ? "PDF készül…" : "PDF letöltése"}
+            </button>
+          )}
         </div>
       </div>
 
