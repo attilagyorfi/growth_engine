@@ -101,14 +101,14 @@ function scoreSeo(s: ExtractedSignals): AreaResult {
   if (s.headings.h1Texts.length > 1) {
     f.push({ id: "seo.h1-multiple", title: "Több főcím", evidence: `Az oldalon ${s.headings.h1Texts.length} H1 főcím van, egy kellene.`, points: 10 });
   }
-  if (!canonical) f.push({ id: "seo.canonical-missing", title: "Nincs canonical cím", evidence: "Az oldal nem jelöli meg a saját fő címét (canonical).", points: 10 });
+  if (!canonical) f.push({ id: "seo.canonical-missing", title: "Nincs canonical cím", evidence: "Az oldal nem jelöli meg a saját fő webcímét (canonical). Ha több címen is elérhető, a Google nem tudja, melyiket mutassa.", points: 10 });
   if (!s.technical.hasStructuredData) {
     f.push({ id: "seo.structured-data-missing", title: "Nincs strukturált adat", evidence: "Az oldal nem írja le a keresőknek géppel olvasható formában, ki a cég és mit kínál (strukturált adat). Így a Google nem tud bővített találatot mutatni.", points: 10 });
   }
   if (!s.technical.langAttr) f.push({ id: "seo.lang-missing", title: "Nincs nyelvjelölés", evidence: "Az oldal nem jelzi, milyen nyelven íródott. A keresők és a felolvasóprogramok ezért rossz nyelvet tippelhetnek.", points: 5 });
   if (!ogTitle || !ogImage) {
-    const missing = [!ogTitle && "og:title", !ogImage && "og:image"].filter(Boolean).join(", ");
-    f.push({ id: "seo.og-missing", title: "Hiányos megosztási előnézet", evidence: `Hiányzik: ${missing}. Megosztáskor nem lesz rendes kép vagy cím.`, points: 5 });
+    const missing = [!ogTitle && "cím (og:title)", !ogImage && "kép (og:image)"].filter(Boolean).join(" és ");
+    f.push({ id: "seo.og-missing", title: "Hiányos megosztási előnézet", evidence: `Hiányzik a megosztási ${missing}. Ha valaki megosztja az oldalt Facebookon vagy LinkedInen, nem lesz rendes előnézete.`, points: 5 });
   }
   return area("seo", f);
 }
@@ -204,13 +204,33 @@ function scoreTechnical(s: ExtractedSignals, m: MeasuredInputs): AreaResult {
   }
   if (s.imagesWithoutAlt > 0) {
     const half = s.imagesWithoutAlt * 2 >= s.totalImages;
-    f.push({ id: "technical.alt-missing", title: "Képek leírás nélkül", evidence: `${s.totalImages} képből ${s.imagesWithoutAlt} nem kapott alt szöveget.`, points: half ? 10 : 5 });
+    f.push({ id: "technical.alt-missing", title: "Képek leírás nélkül", evidence: `${s.totalImages} képből ${s.imagesWithoutAlt} nem kapott alt szöveget, vagyis rövid leírást, amit a Google és a felolvasóprogramok látnak.`, points: half ? 10 : 5 });
   }
   if (m.brokenLinkCount != null && m.brokenLinkCount > 0) {
-    f.push({ id: "technical.broken-links", title: "Hibás linkek", evidence: `${m.brokenLinkCount} ellenőrzött link nem működik.`, points: Math.min(15, m.brokenLinkCount * 5) });
+    f.push({ id: "technical.broken-links", title: "Hibás linkek", evidence: `${m.brokenLinkCount} ellenőrzött link hibát ad (nem található vagy szerverhiba).`, points: Math.min(15, m.brokenLinkCount * 5) });
   }
   if (!s.technical.hasCharset) f.push({ id: "technical.no-charset", title: "Nincs karakterkódolás", evidence: "Nincs charset meta címke, az ékezetes betűk hibásan jelenhetnek meg.", points: 5 });
   return area("technical", f);
+}
+
+/**
+ * Egy fájl (sitemap.xml, robots.txt) lekérésének eredménye: `true` ha megvan
+ * (2xx), `false` ha biztosan nincs (404, 410), minden más (hálózati hiba,
+ * időtúllépés, 403, 429, 5xx) `null`, vagyis nem mértük.
+ */
+export function probeOutcome(status: number | null): boolean | null {
+  if (status === null) return null;
+  if (status >= 200 && status < 300) return true;
+  if (status === 404 || status === 410) return false;
+  return null;
+}
+
+/**
+ * Biztosan törött link: nem található (404, 410) vagy szerverhiba (5xx).
+ * Az időtúllépés és a robotok elleni válasz (pl. 403, 429, 999) nem az.
+ */
+export function isDefinitelyBroken(status: number | null): boolean {
+  return status === 404 || status === 410 || (status !== null && status >= 500 && status < 600);
 }
 
 export function scoreMarketingAudit(signals: ExtractedSignals, measured: MeasuredInputs): MarketingScore {

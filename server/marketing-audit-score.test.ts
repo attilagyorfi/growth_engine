@@ -224,3 +224,17 @@ describe("marketing-audit pontozás: szabályok", () => {
     expect(STATUS_LABELS).toEqual({ strong: "Erős", watch: "Figyelendő", needs_attention: "Javítandó" });
   });
 });
+
+describe("marketing-audit pontozás: mért adat leképezése", () => {
+  it("sitemap és robots.txt: csak a 2xx és a 404/410 mért adat", async () => {
+    const { probeOutcome } = await import("./marketingAudit/score");
+    expect([200, 204, 404, 410].map(probeOutcome)).toEqual([true, true, false, false]);
+    expect([null, 301, 403, 429, 500, 503].map(probeOutcome)).toEqual([null, null, null, null, null, null]);
+  });
+
+  it("törött link: csak a 404, 410 és az 5xx", async () => {
+    const { isDefinitelyBroken } = await import("./marketingAudit/score");
+    expect([404, 410, 500, 503].map(isDefinitelyBroken)).toEqual([true, true, true, true]);
+    expect([null, 200, 403, 429, 999].map(isDefinitelyBroken)).toEqual([false, false, false, false, false]);
+  });
+});
