@@ -111,9 +111,12 @@ Sémaváltozás nem kellett, a nézet a `report.marketing`-ből dolgozik.
   - A modell csak a mért területek bizonyítékait kapja (legfeljebb 12, fontossági sorrendben), pontszám nélkül.
   - Hibátlan oldalnál nincs AI-hívás. Hibánál vagy időtúllépésnél a riport AI-javaslatok nélkül készül el (`report.marketingAi: null`).
 - `server/marketingAudit/suggestions.ts`, tiszta ellenőrzés:
-  - Minden javaslatnak létező, mért bizonyítékra kell hivatkoznia, és egy bizonyítékra csak egy javaslat jut. Legfeljebb 5 javaslat marad.
-  - A címben és a szövegben minden számnak, webcímnek és e-mail-címnek szerepelnie kell a hivatkozott bizonyítékban. Ami nem felel meg, kimarad.
+  - Csak a modellnek elküldött, mért bizonyítékra lehet hivatkozni, és egy bizonyítékra csak egy javaslat jut. Legfeljebb 5 javaslat marad.
+  - A javaslatban minden számnak, webcímnek, domainnek és e-mail-címnek szerepelnie kell a hivatkozott bizonyíték saját szövegében. Az oldalról idézett rész („…” között vagy kettőspont után) nem számít, mert az promptinjekció lehet. Ami nem felel meg, kimarad.
+  - A modell így nem találhat ki számot, webcímet és elérhetőséget. A betűvel írt számot, a cégnevet és az eredményígéretet csak a rendszerprompt tiltja.
+  - A modellnek küldött bizonyíték legfeljebb 300 karakter. A rendszerprompt kimondja, hogy az idézett oldalszöveg csak adat.
   - Kiolvasáskor (felület, PDF) a mentett javaslatokat újra ellenőrzi.
+- Tudatos eltérés a felméréstől: a régi SEO-elemzés két hívása egyelőre marad, a javaslat egy harmadik, párhuzamos hívás. Auditonként így eggyel több fizetős hívás van, cserébe a régi „AI elemzés” fül változatlan. A 30 másodperces időkorlát a várakozást zárja le, a mögöttes kérést nem szakítja meg.
 - A pontszámot az AI nem látja és nem írja felül. A javaslatok a `report.marketingAi`-ba kerülnek, külön a `report.marketing`-től.
 - Felület és PDF: „Javaslatok” szakasz a legfontosabb javítások után. Megjelenik rajta, hogy AI írta, és hogy melyik hibára épül.
 - Ellenőrzés az öt mintaoldalon:
