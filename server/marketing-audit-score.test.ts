@@ -115,6 +115,7 @@ describe("marketing-audit pontozás a mintaoldalakon", () => {
           expect(finding.evidence.length).toBeGreaterThan(10);
           expect(finding.points).toBeGreaterThan(0);
         }
+        expect(a.measured).toBe(true);
         expect(a.score).toBe(Math.max(0, 100 - a.findings.reduce((s, x) => s + x.points, 0)));
       }
     }
@@ -150,6 +151,23 @@ describe("marketing-audit pontozás: mért adatok", () => {
   it("a csak JavaScripttel megjelenő tartalom a tartalom területén von le", () => {
     const r = scoreOf("webshop-termekoldal", { ...GOOD_MEASURED, jsRendered: true });
     expect(r.areas.find(a => a.id === "content")!.findings.map(f => f.id)).toEqual(["content.js-only"]);
+  });
+
+  it("csak JavaScripttel megjelenő oldalon a nem látott hiányokért nem von le", () => {
+    const s = extractSignals('<html lang="hu"><head><title>Alkalmazás</title></head><body><div id="root"></div></body></html>', "https://spa.example/");
+    const r = scoreMarketingAudit(s, { ...GOOD_MEASURED, jsRendered: true });
+    const byId = Object.fromEntries(r.areas.map(a => [a.id, a]));
+    for (const id of ["cta", "trust"] as const) {
+      expect(byId[id]).toMatchObject({ measured: false, score: null, status: null, findings: [] });
+    }
+    expect(byId.content.findings.map((f: { id: string }) => f.id)).toEqual(["content.js-only"]);
+    const all = r.areas.flatMap(a => a.findings.map(f => f.id));
+    expect(all).not.toContain("cta.none");
+    expect(all).not.toContain("trust.no-contact");
+    // Az összpontszám csak a pontozott három terület átlaga.
+    const scored = r.areas.filter(a => a.score !== null).map(a => a.score as number);
+    expect(scored).toHaveLength(3);
+    expect(r.score).toBe(Math.round(scored.reduce((x, y) => x + y, 0) / 3));
   });
 });
 

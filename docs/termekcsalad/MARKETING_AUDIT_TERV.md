@@ -85,6 +85,7 @@ Egy döntés kell az 5/7 előtt: a `seo_audits.score` oszlop maradjon a SEO-pont
 - Státusz: 80-tól Erős, 50-től Figyelendő, alatta Javítandó. Az összpontszám az öt terület átlaga.
 - Egy szabály csak egy területen számít. A mobil PageSpeed, a sitemap, a robots.txt, a `noindex` és a törött linkek csak a technikai alapoknál.
 - A nem mért adat (`null`, pl. a PageSpeed nem futott le) nem von le pontot.
+- Ha az oldal tartalma csak JavaScripttel jelenik meg, a cselekvésre hívás és a bizalom területe „nem mértük” (`measured: false`, `score: null`), és kimarad az összpontszámból.
 - A mintaoldalak elvárt pontszáma: `server/marketing-audit-score.test.ts`.
 - A SEO-terület saját szabálykészlet, nem a régi SEO-pontszám (az a `score` oszlopban marad). Az 5/7 felületén a kettőt meg kell különböztetni.
 - Még hiányzik: a tartalom érthetőségéhez az első képernyő szövege és a „kinek szól, mit kínál” jelek. Ma ez a terület a főcímre, a szószámra és az alcímekre épül.

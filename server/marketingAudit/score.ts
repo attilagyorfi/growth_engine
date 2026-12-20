@@ -30,8 +30,11 @@ export type Finding = {
 export type AreaResult = {
   id: AreaId;
   label: string;
-  score: number;
-  status: AreaStatus;
+  /** `false`: a letöltött HTML-ből nem látszik az oldal tartalma (csak JavaScripttel jelenik meg), nem pontoztuk. */
+  measured: boolean;
+  /** `null`, ha nem mértük. */
+  score: number | null;
+  status: AreaStatus | null;
   findings: Finding[];
 };
 
@@ -83,7 +86,12 @@ function fold(text: string): string {
 
 function area(id: AreaId, findings: Finding[]): AreaResult {
   const score = Math.max(0, Math.min(100, 100 - findings.reduce((s, f) => s + f.points, 0)));
-  return { id, label: AREA_LABELS[id], score, status: statusFor(score), findings };
+  return { id, label: AREA_LABELS[id], measured: true, score, status: statusFor(score), findings };
+}
+
+/** A terület nem pontozható: a hiányokat nem láttuk, nem állítunk róluk semmit. */
+function notMeasured(id: AreaId): AreaResult {
+  return { id, label: AREA_LABELS[id], measured: false, score: null, status: null, findings: [] };
 }
 
 function scoreSeo(s: ExtractedSignals): AreaResult {
@@ -136,7 +144,7 @@ function scoreCta(s: ExtractedSignals): AreaResult {
 function scoreContent(s: ExtractedSignals, m: MeasuredInputs): AreaResult {
   const f: Finding[] = [];
   const { h1Texts, h2Texts } = s.headings;
-  if (h1Texts.length === 0) {
+  if (h1Texts.length === 0 && !m.jsRendered) {
     f.push({ id: "content.h1-missing", title: "Nincs főcím", evidence: "Az oldalon nincs H1 főcím, nem derül ki rögtön, miről szól.", points: 35 });
   }
   if (m.jsRendered) {
@@ -146,7 +154,7 @@ function scoreContent(s: ExtractedSignals, m: MeasuredInputs): AreaResult {
   } else if (s.wordCount < 300) {
     f.push({ id: "content.short", title: "Kevés szöveg", evidence: `Az oldalon ~${s.wordCount} szó van, 300 alatt kevés a meggyőzéshez.`, points: 15 });
   }
-  if (h2Texts.length === 0) {
+  if (h2Texts.length === 0 && !m.jsRendered) {
     f.push({ id: "content.no-sections", title: "Nincsenek alcímek", evidence: "Az oldalon nincs H2 alcím, a szöveg nehezen átfutható.", points: 15 });
   }
   return area("content", f);
@@ -236,11 +244,14 @@ export function isDefinitelyBroken(status: number | null): boolean {
 export function scoreMarketingAudit(signals: ExtractedSignals, measured: MeasuredInputs): MarketingScore {
   const areas = [
     scoreSeo(signals),
-    scoreCta(signals),
+    // Csak JavaScripttel megjelenő oldalon a gombok, az elérhetőség és a jogi linkek nem látszanak a HTML-ben.
+    measured.jsRendered ? notMeasured("cta") : scoreCta(signals),
     scoreContent(signals, measured),
-    scoreTrust(signals),
+    measured.jsRendered ? notMeasured("trust") : scoreTrust(signals),
     scoreTechnical(signals, measured),
   ];
-  const score = Math.round(areas.reduce((sum, a) => sum + a.score, 0) / areas.length);
+  // Az összpontszám a pontozott területek átlaga (legalább a SEO és a technikai alapok mindig pontozott).
+  const scored = areas.filter(a => a.score !== null).map(a => a.score as number);
+  const score = Math.round(scored.reduce((sum, x) => sum + x, 0) / scored.length);
   return { version: 1, score, status: statusFor(score), areas };
 }
