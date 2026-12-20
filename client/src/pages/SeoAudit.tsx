@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { motion, AnimatePresence } from "framer-motion";
+import { MarketingAuditReport, MarketingAuditMissing } from "@/components/MarketingAuditReport";
+import { readMarketingScore } from "../../../server/marketingAudit/report";
 
 // ─── Style tokens ──────────────────────────────────────────────────────────────
 const cardBg = "var(--qa-surface)";
@@ -137,6 +139,7 @@ export default function SeoAudit() {
 
   const latestAudit = audits[0];
   const expanded = audits.find(a => a.id === expandedAudit) ?? latestAudit;
+  const marketing = readMarketingScore(expanded?.report);
 
   if (!activeProfile) {
     return (
@@ -203,7 +206,10 @@ export default function SeoAudit() {
                   color: a.id === (expandedAudit ?? latestAudit?.id) ? accent : textMuted,
                 }}>
                 <BarChart2 size={11} />
-                {new Date(a.createdAt).toLocaleDateString("hu-HU")} – {a.score ?? "?"}/100
+                {new Date(a.createdAt).toLocaleDateString("hu-HU")} – {(() => {
+                  const m = readMarketingScore(a.report);
+                  return m ? `Marketing ${m.score} · régi SEO ${a.score ?? "?"}` : `Régi SEO ${a.score ?? "?"}/100`;
+                })()}
               </button>
             ))}
           </div>
@@ -215,7 +221,10 @@ export default function SeoAudit() {
             {/* Score + summary */}
             <div className="rounded-2xl border p-5" style={{ background: cardBg, borderColor: border }}>
               <div className="flex items-center gap-6">
-                <ScoreRing score={expanded.score ?? 0} />
+                <div className="flex flex-col items-center gap-1">
+                  <ScoreRing score={expanded.score ?? 0} />
+                  <span className="text-xs" style={{ color: textMuted }}>Régi SEO-pontszám</span>
+                </div>
                 <div className="flex-1">
                   <p className="text-base font-bold mb-1" style={{ fontFamily: "var(--font-heading)", color: textPrimary }}>{expanded.url}</p>
                   <p className="text-xs mb-3" style={{ color: textMuted }}>
@@ -250,6 +259,9 @@ export default function SeoAudit() {
                 </div>
               </div>
             </div>
+
+            {/* Marketing-audit: öt terület, bizonyítékok, legfontosabb javítások */}
+            {marketing ? <MarketingAuditReport marketing={marketing} /> : <MarketingAuditMissing />}
 
             {/* Tab navigation */}
             <div className="flex gap-1 overflow-x-auto">
