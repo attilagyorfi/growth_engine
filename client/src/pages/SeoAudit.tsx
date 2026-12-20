@@ -140,7 +140,7 @@ export default function SeoAudit() {
 
   const exportPdf = trpc.seo.exportAuditPdf.useMutation({
     onSuccess: downloadBase64File,
-    onError: (e) => toast.error(e.data?.code === "BAD_REQUEST" ? e.message : "Nem sikerült letölteni a PDF-et. Próbáld újra pár perc múlva."),
+    onError: (e) => toast.error(e.message || "Nem sikerült letölteni a PDF-et. Próbáld újra pár perc múlva."),
   });
 
   const latestAudit = audits[0];

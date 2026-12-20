@@ -20,8 +20,8 @@ Jelölések:
 - [x] Marketing-audit 2/7: az öt mintaoldal fixture-ként, hálózat nélküli tesztekkel (a terv „Tesztek” része). (PR #175, 2026-12-19)
 - [x] Marketing-audit 3/7: a hiányzó jelek kinyerése: CTA-k, űrlapok, elérhetőség, bizalmi elemek, jogi oldalak. (PR #176, 2026-12-19)
 - [x] Marketing-audit 4/7: szabályalapú pontozás az öt területre, Erős/Figyelendő/Javítandó státusszal, a mintaoldalakra rögzített elvárással. (PR #177, 2026-12-20)
-- [x] Marketing-audit 5/7: riportnézet: összpontszám, területi blokkok, bizonyítékok, a 3–5 legfontosabb javítás. Ha az 1/7 sémaváltozást talált szükségesnek, az külön `[JÓVÁHAGYÁS]` tétel lesz. (2026-12-20)
-- [x] Marketing-audit 6/7: G2A-arculatú PDF-export a meglévő riportmotorral. (2026-12-20)
+- [x] Marketing-audit 5/7: riportnézet: összpontszám, területi blokkok, bizonyítékok, a 3–5 legfontosabb javítás. Ha az 1/7 sémaváltozást talált szükségesnek, az külön `[JÓVÁHAGYÁS]` tétel lesz. (PR #178, 2026-12-20)
+- [x] Marketing-audit 6/7: G2A-arculatú PDF-export a meglévő riportmotorral. (PR #179, 2026-12-20)
 - [ ] Marketing-audit 7/7: AI-javaslatok Claude-dal, mindegyik egy kinyert bizonyítékra hivatkozik, a pontszámot nem írja felül; ellenőrzés az öt mintaoldalon, hogy nincs kitalált állítás.
 - [ ] [JÓVÁHAGYÁS] [BLOKKOLT: minden ügyfél a Social Hubon publikál] Régi publikáló kód és táblák törlése: `scheduler.ts`, `socialPublisher.ts`, `publishing.ts`, közösségi OAuth-fájlok, `social_connections`, `scheduled_posts`, `social_tokens` (G2).
 - [ ] [BLOKKOLT: Social Hub `ads_read` Meta App Review] Meta Ads-metrikák a riportba a Social Hub `metrics` végpontján keresztül.

@@ -54,7 +54,7 @@ export function buildAuditPdfContent(input: AuditPdfInput): ReportContent {
   const notMeasured = marketing.areas.filter(a => !a.measured).length;
 
   const summary: ReportBlock[] = [
-    { kind: "paragraph", text: `Összpontszám: ${marketing.score}/100 · ${STATUS_LABELS[marketing.status]}. Ez az öt terület átlaga. A pontszámot rögzített szabályok adják, nem az AI.` },
+    { kind: "paragraph", text: `Összpontszám: ${marketing.score}/100 · ${STATUS_LABELS[marketing.status]}. Ez a mért területek átlaga. A pontszámot rögzített szabályok adják, nem az AI.` },
     ...(notMeasured > 0 ? [{ kind: "note" as const, text: `${notMeasured} területet nem mértünk, az nem számít bele az összpontszámba.` }] : []),
     { kind: "table", header: AREA_TABLE_HEADER, rows: marketing.areas.map(a => [a.label, areaResultText(a)] as [string, string]) },
   ];

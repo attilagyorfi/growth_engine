@@ -86,7 +86,7 @@ export function MarketingAuditReport({ marketing, onDownloadPdf, pdfPending = fa
         <div>
           <h2 className="text-base font-bold" style={{ fontFamily: "var(--font-heading)", color: textPrimary }}>Marketing-audit</h2>
           <p className="text-xs mt-0.5" style={{ color: textMuted }}>
-            Öt terület átlaga.{notMeasured > 0 ? ` ${notMeasured} területet nem mértünk, az nem számít bele.` : ""} A pontszámot rögzített szabályok adják, nem az AI.
+            A mért területek átlaga.{notMeasured > 0 ? ` ${notMeasured} területet nem mértünk, az nem számít bele.` : ""} A pontszámot rögzített szabályok adják, nem az AI.
           </p>
         </div>
         <div className="ml-auto flex items-center gap-3">
