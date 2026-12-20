@@ -59,7 +59,7 @@ export function reportDocxFileName(clientName: string, periodFrom: string, perio
 
 // ─── docx-építőkockák ────────────────────────────────────────────────────────
 
-function numbersTable(rows: [string, string][]): Table {
+function numbersTable(rows: [string, string][], header: [string, string] = TABLE_HEADER): Table {
   const cell = (text: string, bold = false, align: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.LEFT) =>
     new TableCell({
       width: { size: 50, type: WidthType.PERCENTAGE },
@@ -68,7 +68,7 @@ function numbersTable(rows: [string, string][]): Table {
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
-      new TableRow({ tableHeader: true, children: [cell(TABLE_HEADER[0], true), cell(TABLE_HEADER[1], true, AlignmentType.RIGHT)] }),
+      new TableRow({ tableHeader: true, children: [cell(header[0], true), cell(header[1], true, AlignmentType.RIGHT)] }),
       ...rows.map(([label, value]) => new TableRow({ children: [cell(label), cell(value, false, AlignmentType.RIGHT)] })),
     ],
   });
@@ -76,7 +76,7 @@ function numbersTable(rows: [string, string][]): Table {
 
 function blockToDocx(b: ReportBlock): Paragraph | Table {
   switch (b.kind) {
-    case "table": return numbersTable(b.rows);
+    case "table": return numbersTable(b.rows, b.header);
     case "interpretation": return new Paragraph({ spacing: { before: 120 }, children: [new TextRun(b.text)] });
     case "subheading": return new Paragraph({ children: [new TextRun({ text: b.text, bold: true })] });
     case "bullet": return new Paragraph({ bullet: { level: 0 }, children: [new TextRun(b.text)] });

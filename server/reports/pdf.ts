@@ -17,7 +17,7 @@
  * A böngészős „Nyomtatás” (Reports.tsx + index.css print-szabályai) külön,
  * változatlanul megmarad; ez a fájl a letölthető / később e-mailben küldhető .pdf.
  */
-import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { DEJAVU_SANS_BOLD_BASE64, DEJAVU_SANS_REGULAR_BASE64 } from "./fonts/embedded";
 import {
@@ -25,6 +25,7 @@ import {
   reportFileName,
   TABLE_HEADER,
   type ReportBlock,
+  type ReportContent,
   type ReportContentInput,
 } from "./content";
 
@@ -211,7 +212,7 @@ class PdfWriter {
   }
 
   /** Kétoszlopos mutató–érték táblázat; az érték jobbra zárt. A fejléc oldaltörésnél ismétlődik. */
-  table(rows: [string, string][]) {
+  table(rows: [string, string][], header: [string, string] = TABLE_HEADER) {
     const pad = 4;
     const colWidth = CONTENT_WIDTH / 2 - pad * 2;
     const lineHeight = SIZE.body * LINE_GAP;
@@ -236,10 +237,10 @@ class PdfWriter {
     };
     const headerHeight = lineHeight + pad * 2;
     this.ensure(headerHeight + (rows[0] ? rowHeight(rows[0]) : 0));
-    drawRow(TABLE_HEADER, true);
+    drawRow(header, true);
     for (const row of rows) {
       const h = rowHeight(row);
-      if (this.y - h < MARGIN_BOTTOM) { this.newPage(); drawRow(TABLE_HEADER, true); }
+      if (this.y - h < MARGIN_BOTTOM) { this.newPage(); drawRow(header, true); }
       drawRow(row, false);
     }
   }
@@ -266,6 +267,14 @@ class PdfWriter {
     this.y -= height;
   }
 
+  /** Kép (pl. logó) a szedéstükör bal szélén, a megadott szélességben. */
+  image(img: PDFImage, width: number) {
+    const height = (img.height / img.width) * width;
+    this.ensure(height);
+    this.y -= height;
+    this.page.drawImage(img, { x: MARGIN_X, y: this.y, width, height });
+  }
+
   /** Oldalszám minden oldal alján („1 / 3”). */
   footers() {
     const style: TextStyle = { font: "regular", size: SIZE.small, color: COLOR_MUTED };
@@ -281,7 +290,7 @@ class PdfWriter {
 
 function drawBlock(w: PdfWriter, b: ReportBlock) {
   switch (b.kind) {
-    case "table": w.table(b.rows); return;
+    case "table": w.table(b.rows, b.header); return;
     case "interpretation": w.space(6); w.paragraph(b.text, { font: "regular", size: SIZE.body }); return;
     case "subheading": w.space(4); w.paragraph(b.text, { font: "bold", size: SIZE.subheading }); return;
     case "bullet": w.bullet(b.text); return;
@@ -296,7 +305,22 @@ function drawBlock(w: PdfWriter, b: ReportBlock) {
  * kereshető szöveg).
  */
 export async function buildReportPdfWithLayout(input: ReportContentInput): Promise<{ buffer: Buffer; layout: ReportPdfLayout }> {
-  const content = buildReportContent(input);
+  return renderContentPdf(buildReportContent(input));
+}
+
+/** Arculati elemek: logó az első oldal tetején, kiemelőszín a címeken. A havi riport ezek nélkül készül. */
+export type PdfBranding = {
+  /** PNG bájtok és a megjelenítési szélesség (pt). */
+  logo?: { png: Uint8Array; width: number };
+  /** A cím és a szakaszcímek színe. */
+  accent?: RGB;
+};
+
+/**
+ * Bármely közös tartalmi modell (`ReportContent`) kirajzolása PDF-be. A havi
+ * riport és a marketing-audit (server/marketingAudit/pdf.ts) is ezt használja.
+ */
+export async function renderContentPdf(content: ReportContent, branding: PdfBranding = {}): Promise<{ buffer: Buffer; layout: ReportPdfLayout }> {
   const glyphs = loadReportFonts();
 
   const doc = await PDFDocument.create();
@@ -312,7 +336,11 @@ export async function buildReportPdfWithLayout(input: ReportContentInput): Promi
   doc.setLanguage("hu-HU");
 
   const w = new PdfWriter(doc, fonts, glyphs, content.pageHeader);
-  w.paragraph(content.title, { font: "bold", size: SIZE.title });
+  if (branding.logo) {
+    w.image(await doc.embedPng(branding.logo.png), branding.logo.width);
+    w.space(14);
+  }
+  w.paragraph(content.title, { font: "bold", size: SIZE.title, color: branding.accent });
   w.space(4);
   w.paragraph(content.clientName, { font: "bold", size: SIZE.client });
   w.paragraph(content.periodLine, { font: "regular", size: SIZE.body });
@@ -326,7 +354,7 @@ export async function buildReportPdfWithLayout(input: ReportContentInput): Promi
     w.space(18);
     // A cím ne maradjon árván a lap alján: kell alá legalább pár sor hely.
     w.ensure(SIZE.section * LINE_GAP + 3 * SIZE.body * LINE_GAP);
-    w.paragraph(section.title, { font: "bold", size: SIZE.section });
+    w.paragraph(section.title, { font: "bold", size: SIZE.section, color: branding.accent });
     w.space(4);
     for (const block of section.blocks) drawBlock(w, block);
   }

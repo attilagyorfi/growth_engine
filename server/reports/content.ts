@@ -88,7 +88,7 @@ function formatKpiValue(k: ReportKpi): string {
 }
 
 /** Ékezetmentes, biztonságos szelet: csak [a-z0-9-]. */
-function slugify(s: string): string {
+export function slugify(s: string): string {
   return s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -259,8 +259,8 @@ export function buildSocialSection(social: SocialPlatformSummary[] | null | unde
 // ─── A dokumentum szerkezete (formátumfüggetlen) ─────────────────────────────
 
 export type ReportBlock =
-  /** Mutató–érték táblázat; a fejléc a TABLE_HEADER. */
-  | { kind: "table"; rows: [string, string][] }
+  /** Kétoszlopos táblázat; a fejléc alapból a TABLE_HEADER. */
+  | { kind: "table"; rows: [string, string][]; header?: [string, string] }
   /** Csatorna sablonos értelmezése (a táblázat után, kis térközzel). */
   | { kind: "interpretation"; text: string }
   /** Az összefoglalón belüli kiemelt sor (markdown-címsorból). */

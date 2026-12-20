@@ -97,3 +97,10 @@ Sémaváltozás nem kellett, a nézet a `report.marketing`-ből dolgozik.
 - `server/marketingAudit/report.ts`, tiszta függvények: `topFixes(marketing)` a legtöbb pontot levonó legfeljebb 5 hiba (holtversenyben a terület, azon belül a hiba sorrendje), `readMarketingScore(report)` a mentett audit ellenőrzött kiolvasása. A régi audit, a pontozás hibája miatti `null`, az ismeretlen verzió és a sérült adat `null`-t ad. A PDF-export (6/7) is ezeket használja majd.
 - Felület: `client/src/components/MarketingAuditReport.tsx` a SEO-audit oldalán, a fejléckártya alatt. Összpontszám státusszal, a legfontosabb javítások bizonyítékkal, az öt terület blokkja a levonásokkal. A nem mért terület „Nem mértük” jelzést kap.
 - A régi pontszám körén „Régi SEO-pontszám” felirat van, hogy ne keveredjen a marketing-audit SEO-területével, az előzménylistában a kettő külön látszik. Régi auditnál a nézet jelzi, hogy újrafuttatással jön meg a marketing-pontszám.
+
+## PDF-export (6/7, 2026-12-20)
+
+- `server/marketingAudit/pdf.ts`: a mentett pontozásból a havi riport közös tartalmi modelljét (`ReportContent`) állítja össze. A meglévő PDF-motor (`renderContentPdf` a `server/reports/pdf.ts`-ben) rajzolja ki ugyanazzal a betűvel, tördeléssel, fejléccel és oldalszámmal.
+- Szerkezet: Összegzés (összpontszám, területi táblázat), A legfontosabb javítások (ugyanaz a `topFixes`, mint a felületen), majd az öt terület a levonásokkal és a bizonyítékokkal.
+- Arculat: a G2A logója („from Great to Awesome”) az első oldalon, G2A-kék (#2150CB, a jel színe) címek. A logó base64-ben be van ágyazva (`brandLogo.ts`, újragenerálás: `node scripts/gen-audit-logo.mjs`). A havi riport változatlanul logó nélkül készül.
+- Végpont: `seo.exportAuditPdf({ id })`. Előbb a profil jogosultságát ellenőrzi, régi auditnál érthető hibát ad. Nincs új mérés és AI-hívás. A felületen a „PDF letöltése” gomb a marketing-audit fejlécében van.

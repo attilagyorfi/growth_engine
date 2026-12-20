@@ -26,6 +26,10 @@ import { checkAiUsageLimit, recordAiUsage, aiLimitError } from "../authDb";
 import * as cheerio from "cheerio";
 import { extractSignals } from "../marketingAudit/signals";
 import { scoreMarketingAudit, probeOutcome, isDefinitelyBroken, type MarketingScore } from "../marketingAudit/score";
+import { readMarketingScore } from "../marketingAudit/report";
+import { buildAuditPdf, auditPdfFileName } from "../marketingAudit/pdf";
+import { PDF_MIME_TYPE } from "../reports/pdf";
+import { getProfileById, getSeoAuditById } from "../db";
 
 // ─── PageSpeed Insights ───────────────────────────────────────────────────
 
@@ -382,6 +386,30 @@ export const seoRouter = router({
       const db2 = await getDb2();
       const rows = await db2!.select().from(seoAudits).where(eqSeo2(seoAudits.profileId, input.profileId)).orderBy(descSeo(seoAudits.createdAt)).limit(10);
       return rows;
+    }),
+
+  // ─── Marketing-audit PDF (6/7) ─────────────────────────────────────────
+  // A mentett pontozásból (report.marketing) készül, nincs új mérés és AI.
+  exportAuditPdf: appUserProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ input, ctx }) => {
+      const audit = await getSeoAuditById(input.id);
+      if (!audit) throw new TRPCError({ code: "NOT_FOUND", message: "Az audit nem található" });
+      await assertProfileOwnership(ctx.appUser.id, ctx.appUser.role, audit.profileId, ctx.appUser.profileId);
+      const marketing = readMarketingScore(audit.report);
+      if (!marketing) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Ehhez az audithoz nincs marketing-pontszám. Futtasd újra az auditot, utána letöltheted a PDF-et." });
+      }
+      const profile = await getProfileById(audit.profileId);
+      const clientName = profile?.name?.trim() || audit.url;
+      let buffer: Buffer;
+      try {
+        buffer = await buildAuditPdf({ clientName, url: audit.url, createdAt: audit.createdAt, marketing });
+      } catch (err) {
+        console.error(`[seo.exportAuditPdf] PDF-készítés sikertelen (audit: ${input.id}):`, err);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Most nem sikerült elkészíteni a PDF-et. Próbáld újra később." });
+      }
+      return { fileName: auditPdfFileName(clientName, audit.createdAt), mimeType: PDF_MIME_TYPE, base64: buffer.toString("base64") };
     }),
 
   deleteAudit: appUserProcedure

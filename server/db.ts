@@ -9,6 +9,7 @@ import {
   emailIntegrations, InsertEmailIntegration,
   contentIdeas, InsertContentIdea,
   appUsers,
+  seoAudits,
 } from "../drizzle/schema";
 import { encryptToken } from './_core/tokenCrypto';
 import { SOCIAL_METRIC_PLATFORMS } from "./reports/connectors";
@@ -108,6 +109,14 @@ export async function getProfileById(id: string) {
   const db = await getDb();
   if (!db) return undefined;
   const result = await db.select().from(clientProfiles).where(eq(clientProfiles.id, id)).limit(1);
+  return result[0];
+}
+
+/** Egy SEO-/marketing-audit azonosító alapján (a jogosultságot a hívó ellenőrzi a profileId-n). */
+export async function getSeoAuditById(id: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(seoAudits).where(eq(seoAudits.id, id)).limit(1);
   return result[0];
 }
 
