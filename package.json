@@ -16,7 +16,8 @@
     "test": "vitest run",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "db:sync": "node scripts/migrate-db.mjs",
-    "report:sources": "tsx scripts/report-sources.ts"
+    "report:sources": "tsx scripts/report-sources.ts",
+    "audit:ai-check": "tsx scripts/audit-ai-check.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

@@ -27,6 +27,8 @@ import * as cheerio from "cheerio";
 import { extractSignals } from "../marketingAudit/signals";
 import { scoreMarketingAudit, probeOutcome, isDefinitelyBroken, type MarketingScore } from "../marketingAudit/score";
 import { readMarketingScore } from "../marketingAudit/report";
+import { generateAiSuggestions } from "../marketingAudit/aiSuggestions";
+import { readAiSuggestions } from "../marketingAudit/suggestions";
 import { buildAuditPdf, auditPdfFileName } from "../marketingAudit/pdf";
 import { PDF_MIME_TYPE } from "../reports/pdf";
 import { getProfileById, getSeoAuditById } from "../db";
@@ -313,6 +315,10 @@ export const seoRouter = router({
         console.warn("[SEO] Marketing-pontozás hiba:", e);
       }
 
+      // ── 7c. Marketing-audit AI-javaslatok (7/7): egy strukturált hívás időkorláttal,
+      // a régi SEO-elemzéssel párhuzamosan. Csak a bizonyítékokat kapja, a pontszámot nem írja felül.
+      const marketingAiPromise = marketing ? generateAiSuggestions(marketing, input.url) : Promise.resolve(null);
+
       // ── 8. AI insight + recommendation ──────────────────────────────────
       const auditSummary = [
         `URL: ${input.url}`,
@@ -350,8 +356,9 @@ export const seoRouter = router({
         const rawRec = aiRecResp.choices?.[0]?.message?.content;
         aiRecommendations = typeof rawRec === "string" ? rawRec : "";
       } catch { /* AI failure is non-fatal */ }
+      const marketingAi = await marketingAiPromise;
       // Csak akkor fogy a keret, ha az AI-elemzés is elkészült.
-      if (aiInsights || aiRecommendations) {
+      if (aiInsights || aiRecommendations || (marketingAi?.suggestions.length ?? 0) > 0) {
         await recordAiUsage(ctx.appUser.id, "seo", ctx.appUser.role);
       }
 
@@ -368,6 +375,8 @@ export const seoRouter = router({
         aiInsights,
         aiRecommendations,
         marketing,
+        // `null`: az AI-javaslat nem készült el (hiba, időtúllépés), a riport enélkül teljes.
+        marketingAi: marketingAi ? { suggestions: marketingAi.suggestions } : null,
       };
 
       const { eq: eqSeo } = await import("drizzle-orm");
@@ -404,7 +413,8 @@ export const seoRouter = router({
       const clientName = profile?.name?.trim() || audit.url;
       let buffer: Buffer;
       try {
-        buffer = await buildAuditPdf({ clientName, url: audit.url, createdAt: audit.createdAt, marketing });
+        const aiSuggestions = readAiSuggestions(audit.report, marketing);
+        buffer = await buildAuditPdf({ clientName, url: audit.url, createdAt: audit.createdAt, marketing, aiSuggestions });
       } catch (err) {
         console.error(`[seo.exportAuditPdf] PDF-készítés sikertelen (audit: ${input.id}):`, err);
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Most nem sikerült elkészíteni a PDF-et. Próbáld újra később." });
