@@ -76,3 +76,13 @@ Egy döntés kell az 5/7 előtt: a `seo_audits.score` oszlop maradjon a SEO-pont
 - A PDF-motor (`server/reports/pdf.ts`) a havi riport tartalmi modelljére (`content.ts`) épül. A 6/7-hez az audit saját blokklistája kell, a betűk és az oldalrajzolás újrahasználható.
 - Az AI ma két egymás utáni hívás. A 7/7-nél egy strukturált (JSON) hívás elég, bizonyíték-azonosítókkal.
 - A 2 perces cél ma nem garantált. A lépések egymás után futnak, csak a mobil és az asztali PageSpeed megy egyszerre. Az AI előtt a legrosszabb eset kb. 75 másodperc (fő oldal 15, sitemap és robots.txt 5, PageSpeed 30, aloldalak 15, linkek 5+5). A két AI-hívásnak nincs időkorlátja. A 7/7-ben egy hívás kell, időkorláttal.
+
+## Pontozás (4/7, 2026-12-20)
+
+`server/marketingAudit/score.ts`, tiszta függvény: `scoreMarketingAudit(signals, measured)`. A `runAudit` az eredményt a `report.marketing`-be menti, a `seo_audits.score` oszlop marad a SEO-pontszám.
+
+- Minden terület 100-ról indul, minden hiba pontot von le, és egy bizonyítékot ad (`id`, cím, mit találtunk, levont pont).
+- Státusz: 80-tól Erős, 50-től Figyelendő, alatta Javítandó. Az összpontszám az öt terület átlaga.
+- Egy szabály csak egy területen számít. A mobil PageSpeed, a sitemap, a robots.txt, a `noindex` és a törött linkek csak a technikai alapoknál.
+- A nem mért adat (`null`, pl. a PageSpeed nem futott le) nem von le pontot.
+- A mintaoldalak elvárt pontszáma: `server/marketing-audit-score.test.ts`.

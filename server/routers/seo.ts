@@ -25,6 +25,7 @@ import { ENV } from "../_core/env";
 import { checkAiUsageLimit, recordAiUsage, aiLimitError } from "../authDb";
 import * as cheerio from "cheerio";
 import { extractSignals } from "../marketingAudit/signals";
+import { scoreMarketingAudit, type MarketingScore } from "../marketingAudit/score";
 
 // ─── PageSpeed Insights ───────────────────────────────────────────────────
 
@@ -288,6 +289,22 @@ export const seoRouter = router({
         score = Math.round(baseScore * 0.6 + pageSpeedMobile.performanceScore * 0.4);
       }
 
+      // ── 7b. Marketing-audit: öt terület, szabályalapú pontozás ─────────
+      // A `score` oszlop marad a SEO-pontszám; az öt terület a `report.marketing`-be kerül.
+      // Hiba esetén a SEO-audit akkor is elkészül, csak marketing-rész nélkül.
+      let marketing: MarketingScore | null = null;
+      try {
+        marketing = scoreMarketingAudit(signals, {
+          hasSitemap: origin ? hasSitemap : null,
+          hasRobotsTxt: origin ? hasRobotsTxt : null,
+          pageSpeedMobile: pageSpeedMobile.error ? null : { performanceScore: pageSpeedMobile.performanceScore, cls: pageSpeedMobile.cls },
+          brokenLinkCount: linksToCheck.length > 0 ? brokenLinks.length : null,
+          jsRendered,
+        });
+      } catch (e) {
+        console.warn("[SEO] Marketing-pontozás hiba:", e);
+      }
+
       // ── 8. AI insight + recommendation ──────────────────────────────────
       const auditSummary = [
         `URL: ${input.url}`,
@@ -342,6 +359,7 @@ export const seoRouter = router({
         issues,
         aiInsights,
         aiRecommendations,
+        marketing,
       };
 
       const { eq: eqSeo } = await import("drizzle-orm");
