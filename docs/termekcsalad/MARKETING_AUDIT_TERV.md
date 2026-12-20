@@ -89,3 +89,11 @@ Egy döntés kell az 5/7 előtt: a `seo_audits.score` oszlop maradjon a SEO-pont
 - A mintaoldalak elvárt pontszáma: `server/marketing-audit-score.test.ts`.
 - A SEO-terület saját szabálykészlet, nem a régi SEO-pontszám (az a `score` oszlopban marad). Az 5/7 felületén a kettőt meg kell különböztetni.
 - Még hiányzik: a tartalom érthetőségéhez az első képernyő szövege és a „kinek szól, mit kínál” jelek. Ma ez a terület a főcímre, a szószámra és az alcímekre épül.
+
+## Riportnézet (5/7, 2026-12-20)
+
+Sémaváltozás nem kellett, a nézet a `report.marketing`-ből dolgozik.
+
+- `server/marketingAudit/report.ts`, tiszta függvények: `topFixes(marketing)` a legtöbb pontot levonó legfeljebb 5 hiba (holtversenyben a terület, azon belül a hiba sorrendje), `readMarketingScore(report)` a mentett audit ellenőrzött kiolvasása. A régi audit, a pontozás hibája miatti `null`, az ismeretlen verzió és a sérült adat `null`-t ad. A PDF-export (6/7) is ezeket használja.
+- Felület: `client/src/components/MarketingAuditReport.tsx` a SEO-audit oldalán, a fejléckártya alatt. Összpontszám státusszal, a legfontosabb javítások bizonyítékkal, az öt terület blokkja a levonásokkal. A nem mért terület „Nem mértük” jelzést kap.
+- A régi pontszám körén „SEO-pontszám” felirat van, az előzménylistában a kettő külön látszik. Régi auditnál a nézet jelzi, hogy újrafuttatással jön meg a marketing-pontszám.
