@@ -104,3 +104,19 @@ Sémaváltozás nem kellett, a nézet a `report.marketing`-ből dolgozik.
 - Szerkezet: Összegzés (összpontszám, területi táblázat), A legfontosabb javítások (ugyanaz a `topFixes`, mint a felületen), majd az öt terület a levonásokkal és a bizonyítékokkal.
 - Arculat: a G2A logója („from Great to Awesome”) az első oldalon, G2A-kék (#2150CB, a jel színe) címek. A logó base64-ben be van ágyazva (`brandLogo.ts`, újragenerálás: `node scripts/gen-audit-logo.mjs`). A havi riport változatlanul logó nélkül készül.
 - Végpont: `seo.exportAuditPdf({ id })`. Betölti az auditot, és az audit saját profilján ellenőrzi a jogosultságot. Régi auditnál érthető hibát ad. Nincs új mérés és AI-hívás. A felületen a „PDF letöltése” gomb a marketing-audit fejlécében van.
+
+## AI-javaslatok (7/7, 2026-12-20)
+
+- `server/marketingAudit/aiSuggestions.ts`: egy strukturált (JSON-séma) hívás a meglévő `invokeLLM`-en át, 30 másodperces időkorláttal, a régi SEO-elemzéssel párhuzamosan.
+  - A modell csak a mért területek bizonyítékait kapja (legfeljebb 12, fontossági sorrendben), pontszám nélkül.
+  - Hibátlan oldalnál nincs AI-hívás. Hibánál vagy időtúllépésnél a riport AI-javaslatok nélkül készül el (`report.marketingAi: null`).
+- `server/marketingAudit/suggestions.ts`, tiszta ellenőrzés:
+  - Minden javaslatnak létező, mért bizonyítékra kell hivatkoznia, és egy bizonyítékra csak egy javaslat jut. Legfeljebb 5 javaslat marad.
+  - A címben és a szövegben minden számnak, webcímnek és e-mail-címnek szerepelnie kell a hivatkozott bizonyítékban. Ami nem felel meg, kimarad.
+  - Kiolvasáskor (felület, PDF) a mentett javaslatokat újra ellenőrzi.
+- A pontszámot az AI nem látja és nem írja felül. A javaslatok a `report.marketingAi`-ba kerülnek, külön a `report.marketing`-től.
+- Felület és PDF: „Javaslatok” szakasz a legfontosabb javítások után. Megjelenik rajta, hogy AI írta, és hogy melyik hibára épül.
+- Ellenőrzés az öt mintaoldalon:
+  - `server/marketing-audit-ai.test.ts` hamis modellel futtatja. A becsületes válasz megmarad. A kitalált állítás kimarad: ismeretlen hivatkozás, kitalált szám, webcím, e-mail-cím és ismétlés.
+  - Élő ellenőrzés a valódi modellel: `pnpm audit:ai-check`. Fizetős és kulcsot kér, ezért nem fut a CI-ban.
+- Élesítéskor: a javaslatokat az a modell írja, amelyiket az `LLM_PROVIDER` beállít (lásd `docs/anthropic-claude-switch.md`).

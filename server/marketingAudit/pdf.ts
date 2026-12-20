@@ -13,10 +13,14 @@ import { renderContentPdf, type ReportPdfLayout } from "../reports/pdf";
 import { G2A_LOGO_PNG_BASE64 } from "./brandLogo";
 import { topFixes } from "./report";
 import { STATUS_LABELS, type AreaResult, type MarketingScore } from "./score";
+import { suggestionFinding, type AiSuggestion } from "./suggestions";
 
 export const AUDIT_PDF_TITLE = "Marketing-audit";
 /** A G2A-jel kékje (#2150CB, client/public/brand/mark-blue.png). */
 export const G2A_BLUE = rgb(0x21 / 255, 0x50 / 255, 0xcb / 255);
+export const AI_SECTION_TITLE = "Javaslatok";
+export const AI_SECTION_NOTE =
+  "Ezeket a javaslatokat AI írta a fenti hibák alapján. Mindegyik egy talált hibára épül, a pontszámot nem befolyásolják.";
 export const AREA_TABLE_HEADER: [string, string] = ["Terület", "Eredmény"];
 export const NO_FIXES_TEXT = "Nincs javítanivaló. Minden mért területen rendben van az oldal.";
 export const NOT_MEASURED_TEXT =
@@ -28,6 +32,8 @@ export type AuditPdfInput = {
   url: string;
   createdAt: Date | string;
   marketing: MarketingScore;
+  /** A mentett AI-javaslatok (7/7); `null` vagy üres: a szakasz kimarad. */
+  aiSuggestions?: AiSuggestion[] | null;
 };
 
 /** Az audit napja budapesti idő szerint, ÉÉÉÉ-HH-NN alakban. */
@@ -67,6 +73,22 @@ export function buildAuditPdfContent(input: AuditPdfInput): ReportContent {
         { kind: "paragraph", text: `${f.areaLabel} · −${f.points} pont. ${f.evidence}` },
       ]);
 
+  const ai = input.aiSuggestions ?? [];
+  const aiSection: ReportSection[] = ai.length === 0 ? [] : [{
+    title: AI_SECTION_TITLE,
+    blocks: [
+      { kind: "note", text: AI_SECTION_NOTE },
+      ...ai.flatMap((sug): ReportBlock[] => {
+        const f = suggestionFinding(marketing, sug.findingId);
+        return [
+          { kind: "subheading", text: sug.title },
+          { kind: "paragraph", text: sug.text },
+          ...(f ? [{ kind: "note" as const, text: `Erre épül: ${f.title} (${f.areaLabel})` }] : []),
+        ];
+      }),
+    ],
+  }];
+
   const areaSections: ReportSection[] = marketing.areas.map(a => ({
     title: `${a.label}: ${areaResultText(a)}`,
     blocks: !a.measured
@@ -87,6 +109,7 @@ export function buildAuditPdfContent(input: AuditPdfInput): ReportContent {
     sections: [
       { title: "Összegzés", blocks: summary },
       { title: "A legfontosabb javítások", blocks: fixBlocks },
+      ...aiSection,
       ...areaSections,
     ],
   };

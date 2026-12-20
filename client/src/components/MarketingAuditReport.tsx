@@ -3,9 +3,10 @@
  * és az öt terület a bizonyítékokkal. Az adatot a szerver pontozója adja
  * (`report.marketing`), itt csak megjelenítjük.
  */
-import { AlertTriangle, CheckCircle, Download, ListChecks, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle, Download, ListChecks, Loader2, Sparkles } from "lucide-react";
 import { STATUS_LABELS, type AreaResult, type AreaStatus, type MarketingScore } from "../../../server/marketingAudit/score";
 import { topFixes } from "../../../server/marketingAudit/report";
+import { suggestionFinding, type AiSuggestion } from "../../../server/marketingAudit/suggestions";
 
 const cardBg = "var(--qa-surface)";
 const border = "var(--qa-border)";
@@ -74,9 +75,11 @@ type Props = {
   /** A G2A-arculatú PDF letöltése (6/7). Ha nincs megadva, a gomb nem jelenik meg. */
   onDownloadPdf?: () => void;
   pdfPending?: boolean;
+  /** A mentett AI-javaslatok (7/7). `null`: nem készült (régi audit vagy AI-hiba), a szakasz kimarad. */
+  aiSuggestions?: AiSuggestion[] | null;
 };
 
-export function MarketingAuditReport({ marketing, onDownloadPdf, pdfPending = false }: Props) {
+export function MarketingAuditReport({ marketing, onDownloadPdf, pdfPending = false, aiSuggestions = null }: Props) {
   const fixes = topFixes(marketing);
   const notMeasured = marketing.areas.filter(a => !a.measured).length;
   const overall = STATUS_STYLE[marketing.status];
@@ -136,6 +139,29 @@ export function MarketingAuditReport({ marketing, onDownloadPdf, pdfPending = fa
           </ol>
         )}
       </section>
+
+      {aiSuggestions && aiSuggestions.length > 0 && (
+        <section aria-labelledby="audit-ai-suggestions">
+          <h3 id="audit-ai-suggestions" className="flex items-center gap-1.5 text-sm font-bold" style={{ color: textPrimary }}>
+            <Sparkles size={14} aria-hidden="true" /> Javaslatok
+          </h3>
+          <p className="text-xs mt-0.5 mb-2" style={{ color: textMuted }}>
+            Ezeket AI írta a talált hibák alapján. Mindegyik egy hibára épül, a pontszámot nem befolyásolják.
+          </p>
+          <ul className="space-y-2">
+            {aiSuggestions.map(sug => {
+              const f = suggestionFinding(marketing, sug.findingId);
+              return (
+                <li key={sug.findingId} className="rounded-lg p-3" style={{ background: "var(--qa-surface2)" }}>
+                  <p className="text-sm font-semibold" style={{ color: textPrimary }}>{sug.title}</p>
+                  <p className="text-xs mt-1" style={{ color: textSecondary }}>{sug.text}</p>
+                  {f && <p className="text-xs mt-1.5" style={{ color: textMuted }}>Erre épül: {f.title} ({f.areaLabel})</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <div className="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
         {marketing.areas.map(a => <AreaBlock key={a.id} area={a} />)}

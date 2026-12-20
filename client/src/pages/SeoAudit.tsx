@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { motion, AnimatePresence } from "framer-motion";
 import { MarketingAuditReport, MarketingAuditMissing } from "@/components/MarketingAuditReport";
 import { readMarketingScore } from "../../../server/marketingAudit/report";
+import { readAiSuggestions } from "../../../server/marketingAudit/suggestions";
 import { downloadBase64File } from "@/lib/downloadFile";
 
 // ─── Style tokens ──────────────────────────────────────────────────────────────
@@ -146,6 +147,7 @@ export default function SeoAudit() {
   const latestAudit = audits[0];
   const expanded = audits.find(a => a.id === expandedAudit) ?? latestAudit;
   const marketing = readMarketingScore(expanded?.report);
+  const aiSuggestions = readAiSuggestions(expanded?.report, marketing);
 
   if (!activeProfile) {
     return (
@@ -268,7 +270,7 @@ export default function SeoAudit() {
 
             {/* Marketing-audit: öt terület, bizonyítékok, legfontosabb javítások */}
             {marketing
-              ? <MarketingAuditReport marketing={marketing} onDownloadPdf={() => exportPdf.mutate({ id: expanded.id })} pdfPending={exportPdf.isPending} />
+              ? <MarketingAuditReport marketing={marketing} onDownloadPdf={() => exportPdf.mutate({ id: expanded.id })} pdfPending={exportPdf.isPending} aiSuggestions={aiSuggestions} />
               : <MarketingAuditMissing />}
 
             {/* Tab navigation */}
