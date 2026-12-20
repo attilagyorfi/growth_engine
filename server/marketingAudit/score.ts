@@ -94,18 +94,18 @@ function scoreSeo(s: ExtractedSignals): AreaResult {
     f.push({ id: "seo.title-length", title: title.length < 30 ? "Rövid oldalcím" : "Hosszú oldalcím",
       evidence: `Az oldalcím ${title.length} karakter („${title}”). 30–60 karakter a jó.`, points: 10 });
   }
-  if (!description) f.push({ id: "seo.description-missing", title: "Nincs keresési leírás", evidence: "Az oldalon nincs meta description.", points: 20 });
+  if (!description) f.push({ id: "seo.description-missing", title: "Nincs keresési leírás", evidence: "Az oldalnak nincs keresési leírása (meta description), vagyis a Google-találat alatti rövid szövege. Ilyenkor a Google maga választ egy részletet.", points: 20 });
   else if (description.length > 160) {
-    f.push({ id: "seo.description-long", title: "Hosszú keresési leírás", evidence: `A meta description ${description.length} karakter, a Google 160 körül levágja.`, points: 5 });
+    f.push({ id: "seo.description-long", title: "Hosszú keresési leírás", evidence: `A keresési leírás (a Google-találat alatti szöveg) ${description.length} karakter, a Google 160 körül levágja.`, points: 5 });
   }
   if (s.headings.h1Texts.length > 1) {
     f.push({ id: "seo.h1-multiple", title: "Több főcím", evidence: `Az oldalon ${s.headings.h1Texts.length} H1 főcím van, egy kellene.`, points: 10 });
   }
   if (!canonical) f.push({ id: "seo.canonical-missing", title: "Nincs canonical cím", evidence: "Az oldal nem jelöli meg a saját fő címét (canonical).", points: 10 });
   if (!s.technical.hasStructuredData) {
-    f.push({ id: "seo.structured-data-missing", title: "Nincs strukturált adat", evidence: "Az oldalon nincs JSON-LD jelölés (schema.org).", points: 10 });
+    f.push({ id: "seo.structured-data-missing", title: "Nincs strukturált adat", evidence: "Az oldal nem írja le a keresőknek géppel olvasható formában, ki a cég és mit kínál (strukturált adat). Így a Google nem tud bővített találatot mutatni.", points: 10 });
   }
-  if (!s.technical.langAttr) f.push({ id: "seo.lang-missing", title: "Nincs nyelvjelölés", evidence: "A <html> címkén nincs lang attribútum.", points: 5 });
+  if (!s.technical.langAttr) f.push({ id: "seo.lang-missing", title: "Nincs nyelvjelölés", evidence: "Az oldal nem jelzi, milyen nyelven íródott. A keresők és a felolvasóprogramok ezért rossz nyelvet tippelhetnek.", points: 5 });
   if (!ogTitle || !ogImage) {
     const missing = [!ogTitle && "og:title", !ogImage && "og:image"].filter(Boolean).join(", ");
     f.push({ id: "seo.og-missing", title: "Hiányos megosztási előnézet", evidence: `Hiányzik: ${missing}. Megosztáskor nem lesz rendes kép vagy cím.`, points: 5 });
@@ -192,15 +192,15 @@ function scoreTechnical(s: ExtractedSignals, m: MeasuredInputs): AreaResult {
   if (/noindex/i.test(s.meta.robots ?? "")) {
     f.push({ id: "technical.noindex", title: "A Google nem indexeli", evidence: `Az oldal robots címkéje: „${s.meta.robots}”. Így nem jelenik meg a keresőben.`, points: 30 });
   }
-  if (m.hasSitemap === false) f.push({ id: "technical.no-sitemap", title: "Nincs sitemap.xml", evidence: "A /sitemap.xml nem érhető el.", points: 10 });
-  if (m.hasRobotsTxt === false) f.push({ id: "technical.no-robots-txt", title: "Nincs robots.txt", evidence: "A /robots.txt nem érhető el.", points: 5 });
+  if (m.hasSitemap === false) f.push({ id: "technical.no-sitemap", title: "Nincs sitemap.xml", evidence: "Nincs oldaltérkép (sitemap.xml), amelyből a Google megtudná, milyen oldalai vannak a webhelynek.", points: 10 });
+  if (m.hasRobotsTxt === false) f.push({ id: "technical.no-robots-txt", title: "Nincs robots.txt", evidence: "Nincs robots.txt, az a fájl, amely megmondja a keresőknek, mit nézhetnek meg az oldalon.", points: 5 });
   const psi = m.pageSpeedMobile;
   if (psi?.performanceScore != null) {
     if (psi.performanceScore < 50) f.push({ id: "technical.slow-mobile", title: "Lassú mobilon", evidence: `A Google PageSpeed mobil pontszáma ${psi.performanceScore}/100.`, points: 25 });
     else if (psi.performanceScore < 75) f.push({ id: "technical.medium-mobile", title: "Közepes sebesség mobilon", evidence: `A Google PageSpeed mobil pontszáma ${psi.performanceScore}/100.`, points: 10 });
   }
   if (psi?.cls != null && psi.cls > 0.25) {
-    f.push({ id: "technical.layout-shift", title: "Ugrál betöltéskor", evidence: `A CLS (mennyire mozdulnak el az elemek betöltés közben) ${psi.cls.toFixed(2)}, 0,1 alatt jó.`, points: 10 });
+    f.push({ id: "technical.layout-shift", title: "Ugrál betöltéskor", evidence: `A CLS (mennyire mozdulnak el az elemek betöltés közben) ${psi.cls.toFixed(2).replace(".", ",")}, 0,1 alatt jó.`, points: 10 });
   }
   if (s.imagesWithoutAlt > 0) {
     const half = s.imagesWithoutAlt * 2 >= s.totalImages;

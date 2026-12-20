@@ -172,6 +172,47 @@ describe("marketing-audit pontozás: szabályok", () => {
     expect(pts(noForm)).toBe(10);
   });
 
+  const ids = (s: ReturnType<typeof base>, area: AreaId) =>
+    scoreMarketingAudit(s, GOOD_MEASURED).areas.find(a => a.id === area)!.findings.map(f => f.id);
+  const words = (n: number) => Array.from({ length: n }, () => "szó").join(" ");
+
+  it("hiányzó oldalcím, hosszú keresési leírás, több főcím", () => {
+    const s = extractSignals(`<html><head><meta name="description" content="${"a".repeat(161)}"></head><body><h1>A</h1><h1>B</h1></body></html>`, "https://minta.example/");
+    expect(ids(s, "seo")).toEqual(expect.arrayContaining(["seo.title-missing", "seo.description-long", "seo.h1-multiple"]));
+    const ok = extractSignals(`<html><head><meta name="description" content="${"a".repeat(160)}"></head><body></body></html>`, "https://minta.example/");
+    expect(ids(ok, "seo")).not.toContain("seo.description-long");
+  });
+
+  it("szószám-határok: 100 alatt nagyon kevés, 300 alatt kevés", () => {
+    // A főcím és az alcím egy-egy szót ad a törzsszöveghez.
+    const page = (n: number) => base(`<h1>C</h1> <h2>D</h2> <p>${words(n)}</p>`);
+    expect(page(97).wordCount).toBe(99);
+    expect(ids(page(97), "content")).toEqual(["content.thin"]);
+    expect(ids(page(98), "content")).toEqual(["content.short"]);
+    expect(ids(page(297), "content")).toEqual(["content.short"]);
+    expect(ids(page(298), "content")).toEqual([]);
+  });
+
+  it("gombszám-határ: 7 különböző gomb már sok", () => {
+    const btns = (n: number) => Array.from({ length: n }, (_, i) => `<a class="btn" href="/g${i}">Ajánlatot kérek ${i}</a>`).join("");
+    expect(ids(base(`<header>${btns(6)}</header>`), "cta")).toEqual([]);
+    expect(ids(base(`<header>${btns(7)}</header>`), "cta")).toEqual(["cta.too-many"]);
+  });
+
+  it("csak postacím, és űrlapmező-határ: 8 mező már hosszú", () => {
+    const fields = (n: number) => Array.from({ length: n }, (_, i) => `<label>M${i} <input name="m${i}"></label>`).join("");
+    const onlyAddress = ids(base(`<address>1111 Budapest, Minta utca 1.</address><form>${fields(7)}<button>Küldés</button></form>`), "trust");
+    expect(onlyAddress).toContain("trust.no-phone-email");
+    expect(onlyAddress).not.toContain("trust.form-long");
+    expect(ids(base(`<form>${fields(8)}<button>Küldés</button></form>`), "trust")).toContain("trust.form-long");
+  });
+
+  it("a CLS tizedesvesszővel jelenik meg", () => {
+    const r = scoreOf("novekedesi-ugynokseg", { ...GOOD_MEASURED, pageSpeedMobile: { performanceScore: 90, cls: 0.4 } });
+    const f = r.areas.find(a => a.id === "technical")!.findings.find(x => x.id === "technical.layout-shift")!;
+    expect(f.evidence).toContain("0,40");
+  });
+
   it("a pontszám nem megy 0 alá", () => {
     const r = scoreMarketingAudit(extractSignals("", "http://ures.example/"), { ...GOOD_MEASURED, hasSitemap: false, hasRobotsTxt: false, pageSpeedMobile: { performanceScore: 10, cls: 1 }, brokenLinkCount: 5 });
     for (const a of r.areas) expect(a.score).toBeGreaterThanOrEqual(0);

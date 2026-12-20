@@ -181,6 +181,7 @@ export const seoRouter = router({
 
       // ── 2. Sitemap + robots.txt párhuzamosan ──────────────────────────
       let hasSitemap = false, hasRobotsTxt = false;
+      let sitemapChecked = false, robotsChecked = false;
       if (origin) {
         // AUDIT FIX: a sitemap/robots is a védett safeFetch-en át megy (SSRF-
         // konzisztencia — a fő oldal már azon ment, ezek eddig sima fetch-en).
@@ -190,6 +191,8 @@ export const seoRouter = router({
         ]);
         hasSitemap = sm.status === "fulfilled" && sm.value.ok;
         hasRobotsTxt = rb.status === "fulfilled" && rb.value.ok;
+        sitemapChecked = sm.status === "fulfilled";
+        robotsChecked = rb.status === "fulfilled";
       }
 
       // ── 3. PageSpeed Insights párhuzamosan (mobile + desktop) ─────────
@@ -295,8 +298,9 @@ export const seoRouter = router({
       let marketing: MarketingScore | null = null;
       try {
         marketing = scoreMarketingAudit(signals, {
-          hasSitemap: origin ? hasSitemap : null,
-          hasRobotsTxt: origin ? hasRobotsTxt : null,
+          // Hálózati hiba vagy időtúllépés: nem mértük, nem von le pontot.
+          hasSitemap: sitemapChecked ? hasSitemap : null,
+          hasRobotsTxt: robotsChecked ? hasRobotsTxt : null,
           pageSpeedMobile: pageSpeedMobile.error ? null : { performanceScore: pageSpeedMobile.performanceScore, cls: pageSpeedMobile.cls },
           brokenLinkCount: linksToCheck.length > 0 ? brokenLinks.length : null,
           jsRendered,
