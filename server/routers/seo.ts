@@ -25,6 +25,7 @@ import { ENV } from "../_core/env";
 import { checkAiUsageLimit, recordAiUsage, aiLimitError } from "../authDb";
 import * as cheerio from "cheerio";
 import { extractSignals } from "../marketingAudit/signals";
+import { scoreMarketingAudit, probeOutcome, isDefinitelyBroken, type MarketingScore } from "../marketingAudit/score";
 
 // ─── PageSpeed Insights ───────────────────────────────────────────────────
 
@@ -180,15 +181,18 @@ export const seoRouter = router({
 
       // ── 2. Sitemap + robots.txt párhuzamosan ──────────────────────────
       let hasSitemap = false, hasRobotsTxt = false;
+      let sitemapStatus: number | null = null, robotsStatus: number | null = null;
       if (origin) {
         // AUDIT FIX: a sitemap/robots is a védett safeFetch-en át megy (SSRF-
         // konzisztencia — a fő oldal már azon ment, ezek eddig sima fetch-en).
         const [sm, rb] = await Promise.allSettled([
-          safeFetch(`${origin}/sitemap.xml`, { signal: AbortSignal.timeout(5000) }),
-          safeFetch(`${origin}/robots.txt`, { signal: AbortSignal.timeout(5000) }),
+          safeFetch(`${origin}/sitemap.xml`, { signal: AbortSignal.timeout(5000), headers: { "User-Agent": "Mozilla/5.0 (compatible; G2A-SEO-Bot/2.0)" } }),
+          safeFetch(`${origin}/robots.txt`, { signal: AbortSignal.timeout(5000), headers: { "User-Agent": "Mozilla/5.0 (compatible; G2A-SEO-Bot/2.0)" } }),
         ]);
         hasSitemap = sm.status === "fulfilled" && sm.value.ok;
         hasRobotsTxt = rb.status === "fulfilled" && rb.value.ok;
+        sitemapStatus = sm.status === "fulfilled" ? sm.value.status : null;
+        robotsStatus = rb.status === "fulfilled" ? rb.value.status : null;
       }
 
       // ── 3. PageSpeed Insights párhuzamosan (mobile + desktop) ─────────
@@ -288,6 +292,23 @@ export const seoRouter = router({
         score = Math.round(baseScore * 0.6 + pageSpeedMobile.performanceScore * 0.4);
       }
 
+      // ── 7b. Marketing-audit: öt terület, szabályalapú pontozás ─────────
+      // A `score` oszlop marad a SEO-pontszám; az öt terület a `report.marketing`-be kerül.
+      // Hiba esetén a SEO-audit akkor is elkészül, csak marketing-rész nélkül.
+      let marketing: MarketingScore | null = null;
+      try {
+        marketing = scoreMarketingAudit(signals, {
+          // Csak a 2xx (van) és a 404/410 (nincs) mért adat; hálózati hiba, 403, 429, 5xx: nem von le.
+          hasSitemap: probeOutcome(sitemapStatus),
+          hasRobotsTxt: probeOutcome(robotsStatus),
+          pageSpeedMobile: pageSpeedMobile.error ? null : { performanceScore: pageSpeedMobile.performanceScore, cls: pageSpeedMobile.cls },
+          brokenLinkCount: linksToCheck.length > 0 ? linkStatuses.filter(l => isDefinitelyBroken(l.status)).length : null,
+          jsRendered,
+        });
+      } catch (e) {
+        console.warn("[SEO] Marketing-pontozás hiba:", e);
+      }
+
       // ── 8. AI insight + recommendation ──────────────────────────────────
       const auditSummary = [
         `URL: ${input.url}`,
@@ -342,6 +363,7 @@ export const seoRouter = router({
         issues,
         aiInsights,
         aiRecommendations,
+        marketing,
       };
 
       const { eq: eqSeo } = await import("drizzle-orm");
