@@ -94,6 +94,6 @@ Egy döntés kell az 5/7 előtt: a `seo_audits.score` oszlop maradjon a SEO-pont
 
 Sémaváltozás nem kellett, a nézet a `report.marketing`-ből dolgozik.
 
-- `server/marketingAudit/report.ts`, tiszta függvények: `topFixes(marketing)` a legtöbb pontot levonó legfeljebb 5 hiba (holtversenyben a terület, azon belül a hiba sorrendje), `readMarketingScore(report)` a mentett audit ellenőrzött kiolvasása. A régi audit, a pontozás hibája miatti `null`, az ismeretlen verzió és a sérült adat `null`-t ad. A PDF-export (6/7) is ezeket használja.
+- `server/marketingAudit/report.ts`, tiszta függvények: `topFixes(marketing)` a legtöbb pontot levonó legfeljebb 5 hiba (holtversenyben a terület, azon belül a hiba sorrendje), `readMarketingScore(report)` a mentett audit ellenőrzött kiolvasása. A régi audit, a pontozás hibája miatti `null`, az ismeretlen verzió és a sérült adat `null`-t ad. A PDF-export (6/7) is ezeket használja majd.
 - Felület: `client/src/components/MarketingAuditReport.tsx` a SEO-audit oldalán, a fejléckártya alatt. Összpontszám státusszal, a legfontosabb javítások bizonyítékkal, az öt terület blokkja a levonásokkal. A nem mért terület „Nem mértük” jelzést kap.
-- A régi pontszám körén „SEO-pontszám” felirat van, az előzménylistában a kettő külön látszik. Régi auditnál a nézet jelzi, hogy újrafuttatással jön meg a marketing-pontszám.
+- A régi pontszám körén „Régi SEO-pontszám” felirat van, hogy ne keveredjen a marketing-audit SEO-területével, az előzménylistában a kettő külön látszik. Régi auditnál a nézet jelzi, hogy újrafuttatással jön meg a marketing-pontszám.

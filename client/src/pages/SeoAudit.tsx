@@ -208,7 +208,7 @@ export default function SeoAudit() {
                 <BarChart2 size={11} />
                 {new Date(a.createdAt).toLocaleDateString("hu-HU")} – {(() => {
                   const m = readMarketingScore(a.report);
-                  return m ? `marketing ${m.score}, SEO ${a.score ?? "?"}` : `SEO ${a.score ?? "?"}/100`;
+                  return m ? `Marketing ${m.score} · régi SEO ${a.score ?? "?"}` : `Régi SEO ${a.score ?? "?"}/100`;
                 })()}
               </button>
             ))}
@@ -223,7 +223,7 @@ export default function SeoAudit() {
               <div className="flex items-center gap-6">
                 <div className="flex flex-col items-center gap-1">
                   <ScoreRing score={expanded.score ?? 0} />
-                  <span className="text-xs" style={{ color: textMuted }}>SEO-pontszám</span>
+                  <span className="text-xs" style={{ color: textMuted }}>Régi SEO-pontszám</span>
                 </div>
                 <div className="flex-1">
                   <p className="text-base font-bold mb-1" style={{ fontFamily: "var(--font-heading)", color: textPrimary }}>{expanded.url}</p>

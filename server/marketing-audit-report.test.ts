@@ -64,6 +64,11 @@ describe("topFixes – a legfontosabb javítások", () => {
     const m = scoreOf("vekony-blogcikk", { ...GOOD_MEASURED, jsRendered: true });
     const fixes = topFixes(m);
     expect(fixes.some(f => f.areaId === "cta" || f.areaId === "trust")).toBe(false);
+    // Kézzel: a nem mért területen maradt hiba sem kerülhet a listába.
+    const base = scoreOf("hianyos-marketing");
+    const forged = { ...base, areas: base.areas.map(a => (a.id === "cta" ? { ...a, measured: false, score: null, status: null } : a)) };
+    expect(forged.areas.find(a => a.id === "cta")!.findings.length).toBeGreaterThan(0);
+    expect(topFixes(forged).some(f => f.areaId === "cta")).toBe(false);
   });
 });
 

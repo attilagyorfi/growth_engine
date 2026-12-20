@@ -4,7 +4,7 @@
  * (`report.marketing`), itt csak megjelenítjük.
  */
 import { AlertTriangle, CheckCircle, ListChecks } from "lucide-react";
-import type { AreaResult, AreaStatus, MarketingScore } from "../../../server/marketingAudit/score";
+import { STATUS_LABELS, type AreaResult, type AreaStatus, type MarketingScore } from "../../../server/marketingAudit/score";
 import { topFixes } from "../../../server/marketingAudit/report";
 
 const cardBg = "var(--qa-surface)";
@@ -14,9 +14,9 @@ const textSecondary = "var(--qa-fg2)";
 const textMuted = "var(--qa-fg3)";
 
 const STATUS_STYLE: Record<AreaStatus, { label: string; color: string; bg: string }> = {
-  strong: { label: "Erős", color: "var(--qa-success)", bg: "oklch(0.65 0.18 165 / 12%)" },
-  watch: { label: "Figyelendő", color: "oklch(0.78 0.18 75)", bg: "oklch(0.78 0.18 75 / 12%)" },
-  needs_attention: { label: "Javítandó", color: "var(--qa-danger)", bg: "oklch(0.65 0.22 25 / 12%)" },
+  strong: { label: STATUS_LABELS.strong, color: "var(--qa-success)", bg: "oklch(0.65 0.18 165 / 12%)" },
+  watch: { label: STATUS_LABELS.watch, color: "oklch(0.78 0.18 75)", bg: "oklch(0.78 0.18 75 / 12%)" },
+  needs_attention: { label: STATUS_LABELS.needs_attention, color: "var(--qa-danger)", bg: "oklch(0.65 0.22 25 / 12%)" },
 };
 
 function StatusBadge({ status }: { status: AreaStatus }) {
@@ -79,7 +79,7 @@ export function MarketingAuditReport({ marketing }: { marketing: MarketingScore 
         <div>
           <h2 className="text-base font-bold" style={{ fontFamily: "var(--font-heading)", color: textPrimary }}>Marketing-audit</h2>
           <p className="text-xs mt-0.5" style={{ color: textMuted }}>
-            Öt terület átlaga{notMeasured > 0 ? ` (${notMeasured} terület nélkül, mert nem mértük)` : ""}. A pontszámot rögzített szabályok adják, nem az AI.
+            Öt terület átlaga.{notMeasured > 0 ? ` ${notMeasured} területet nem mértünk, az nem számít bele.` : ""} A pontszámot rögzített szabályok adják, nem az AI.
           </p>
         </div>
         <div className="ml-auto flex items-center gap-3">
